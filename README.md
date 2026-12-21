@@ -4,7 +4,9 @@
 
 居家普拉提与轻运动主题的健康测评。支持匿名分步保存、进度恢复、服务端计算、免费摘要、模拟支付与完整报告；实际 PostgreSQL 集成测试验证并发和事务，Playwright 验证桌面与移动端的完整流程。
 
-线上地址：部署配置中，尚未发布。项目现阶段可本地完整运行，不将本地通过状态当作线上验收。
+线上体验：**<https://shuzhan-studio.onrender.com/>**。Render Free + Supabase Oregon，支持完整测评与模拟支付；无真实扣费。空闲 15 分钟后首次访问可能需要约一分钟唤醒。
+
+[线上验收记录](docs/acceptance.md)：2026-12-21 已完成公网浏览器主流程与 9 项 HTTP 验收；GitHub CI 通过 69 个单元测试、19 个集成测试和 6 个桌面/移动 E2E。
 
 ## 本地启动
 
@@ -53,7 +55,7 @@ npm test
 - **支付**：重复事件、事件内容冲突、不同事件并发、不重复延长有效期、未提交/他人测评拒绝；通过测试库触发器故意让事件写入失败，验证订阅激活也一起回滚。
 - **真实用户路径**：填写后关闭页面并恢复、刷新、免费摘要、模拟支付、完整报告、非法输入提示与保存失败重试。
 
-未覆盖：真实支付供应商与邮件（未集成），完整 Safari/Firefox 兼容组合、生产压测和网络长期故障（两天范围内优先核心行为）。移动 E2E 使用 Chromium 的手机尺寸模拟，不等于真实 iOS Safari 测试。线上环境仍需另行验收。
+未覆盖：真实支付供应商与邮件（未集成），完整 Safari/Firefox 兼容组合、生产压测和网络长期故障（两天范围内优先核心行为）。移动 E2E 使用 Chromium 的手机尺寸模拟，不等于真实 iOS Safari 测试。线上验收范围和评审网络待确认项见 [验收记录](docs/acceptance.md)。
 
 ## 架构与数据库
 
@@ -109,7 +111,7 @@ curl -b cookies.txt -H 'Content-Type: application/json' \
 npm run db:seed
 ```
 
-输出 sessionId 和 assessmentId，访问凭证保存在忽略文件 `.local/paid-demo.json`，不打印、不提交 Git。评审用的线上已支付 sessionId 和凭证交付方式在上线后写入私下交付清单。
+输出 sessionId 和 assessmentId，访问凭证保存在忽略文件 `.local/paid-demo.json`，不打印、不提交 Git。线上合成已支付示例已建立；其标识、认证调用方法与本地凭证位置由提交者通过私下交付清单提供。
 
 ## 演示模型的假设
 
@@ -128,7 +130,7 @@ npm run db:seed
 
 ## 部署
 
-步骤见 [部署说明](docs/deployment.md)。现有数据库位于 Supabase Oregon；Vercel 注册受短信验证阻碍，当前优先采用 Render Node Web Service，仓库含 `render.yaml`。需配置服务端 `DATABASE_URL`、迁移用 `DIRECT_URL`、`APP_ORIGIN` 和 `DEMO_PAYMENTS_ENABLED`。数据库凭证不使用 `NEXT_PUBLIC_` 前缀。Render Free 空闲 15 分钟休眠，下次访问有约一分钟冷启动，公网体验仍待实际验收。
+配置见 [部署说明](docs/deployment.md)。应用已部署在 Render Node Web Service Oregon，数据库位于 Supabase Oregon，仓库含 `render.yaml`。数据库连接使用验证证书与主机名的 TLS；凭证仅在服务端环境变量中，不能使用 `NEXT_PUBLIC_` 前缀。主流程已通过公网验收；Render Free 的休眠和冷启动限制如上。
 
 创建表的 migration 在受控部署阶段执行，不在每次请求或每次生产构建时重置数据库。数据库和函数尽量使用相近区域。正式提交前必须从评审所在网络验证公网链接以及整个流程。
 

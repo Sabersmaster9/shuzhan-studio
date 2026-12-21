@@ -1,10 +1,10 @@
 # 部署与线上验收
 
-当前线上部署尚未完成。本地环境使用 Docker PostgreSQL；测试环境使用单独的 shuzhan_test。
+线上地址：<https://shuzhan-studio.onrender.com/>。2026-12-21 已部署并完成主流程与接口验收，详见 [验收记录](acceptance.md)。本地使用 Docker PostgreSQL；测试环境使用独立的 shuzhan_test。
 
-部署平台调整：用户已创建 Supabase 美国俄勒冈项目，Vercel 注册因手机验证码无法送达而受阻。保留现有数据库，改优先尝试 Render Node Web Service，同样选择 Oregon；业务代码和 GitHub CI 不依赖 Vercel。
+实际部署：保留 Supabase 美国俄勒冈项目，应用使用同区域 Render Free Node Web Service。Vercel 注册因手机验证码无法送达而受阻，未创建 Vercel 部署；业务代码和 GitHub CI 不依赖 Vercel。
 
-## 当前优先：Render + 现有 Supabase
+## 实际配置：Render + Supabase
 
 1. 用户在 <https://dashboard.render.com/register> 使用 GitHub 注册、完成必要验证，选择个人/免费方案；先进入控制台，无需另建数据库。能否要求额外验证以账号实际页面为准。
 2. Supabase 的 Oregon 是数据库所在区域，不是账号国籍或注册限制；无需因为使用中国手机号或美国网络节点重建。
@@ -15,7 +15,7 @@
 7. Free 方案不支持 pre-deploy command 和 Shell；所以此配置不在每次启动时运行迁移，也不把迁移或 seed 混进 build。迁移由受控的本地部署步骤完成。
 8. 自动部署等待关联提交的 CI 检查通过；配置文件本身的存在不代表已上线，仍需在 Render 控制台创建资源并执行完整公网验收。
 
-Supabase 运行时连接串使用 `sslmode=verify-full`，并设置 `NODE_EXTRA_CA_CERTS=./certs/supabase-prod-ca-2021.crt`。仓库中的文件是从当前项目数据库设置下载的公开根证书，来源和指纹见 [证书说明](../certs/README.md)。本地 Prisma 迁移使用独立连接串参数 `sslmode=require&sslaccept=strict&sslcert=本机证书绝对路径`；不把这个本机路径复制到 Render。
+Supabase 运行时连接串使用 `sslmode=verify-full`，并设置 `NODE_EXTRA_CA_CERTS=./certs/supabase-prod-ca-2021.crt`。仓库中的文件是从当前项目数据库设置下载的公开根证书，来源和指纹见 [证书说明](../certs/README.md)。本地 Prisma 迁移使用独立连接串参数 `sslmode=require&sslaccept=strict&sslcert=本机证书绝对路径`；不把这个本机路径复制到 Render。当前迁移已应用，线上合成已支付示例已创建。不要因重新部署重复 seed。
 
 免费 Web Service 连续 15 分钟无入站访问会休眠，下次打开通常需要约一分钟唤醒。数据存储在 Supabase，不依赖 Render 临时磁盘。该冷启动会影响评审首屏，提交时要如实说明；如需无休眠实例，先核对当时价格，由用户决定是否付费。不要通过虚假或第三方身份资料绕过任何平台验证。
 
@@ -34,7 +34,7 @@ Supabase 运行时连接串使用 `sslmode=verify-full`，并设置 `NODE_EXTRA_
 4. 执行 `npm run db:migrate`。已有迁移包含 RLS；确认浏览器 anon/authenticated 角色不能直接读写业务表。
 5. 初次部署后执行合成示例 seed；不要在每次构建时自动 seed。
 
-## Vercel
+## 可选迁移到 Vercel
 
 1. 将 GitHub 仓库导入为 Next.js 项目，Node.js 24，安装 `npm ci`，构建 `npm run build`，默认输出目录。
 2. 配置服务端环境变量：
@@ -53,9 +53,9 @@ Supabase 运行时连接串使用 `sslmode=verify-full`，并设置 `NODE_EXTRA_
 
 可选 Node 托管：设置 `NEXT_OUTPUT_STANDALONE=true` 构建，将 `.next/static`、`public` 复制进 `.next/standalone` 对应位置，运行 `node .next/standalone/server.js`，通过 HTTPS 反向代理访问。
 
-## 线上验收必须实际执行
+## 后续发布验收清单
 
-- 目标评审网络打开公网 URL，未登录托管平台也能访问。
+- 目标评审网络打开公网 URL，未登录托管平台也能访问；本次验收网络已通过，评审网络仍需提交者确认。
 - 干净会话填写到第三步，刷新或关闭后回来；先前答案和恢复入口正确。
 - 生成免费报告；Network 响应没有 details、热量、日期或曲线。
 - 完成模拟支付，刷新后仍显示完整报告；再从独立会话确认不能访问原记录。
