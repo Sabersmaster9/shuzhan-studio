@@ -1,5 +1,7 @@
 # 舒展 Studio
 
+[![Quality checks](https://github.com/Sabersmaster9/shuzhan-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Sabersmaster9/shuzhan-studio/actions/workflows/ci.yml)
+
 居家普拉提与轻运动主题的健康测评。支持匿名分步保存、进度恢复、服务端计算、免费摘要、模拟支付与完整报告；实际 PostgreSQL 集成测试验证并发和事务，Playwright 验证桌面与移动端的完整流程。
 
 线上地址：部署配置中，尚未发布。项目现阶段可本地完整运行，不将本地通过状态当作线上验收。
@@ -40,7 +42,7 @@ npm test
 | `npm run typecheck`        | TypeScript strict 检查                         |
 | `npm run format:check`     | 源码与文档格式检查                             |
 
-[CI 配置](.github/workflows/ci.yml) 在 main push 和 pull request 时运行。GitHub Actions 使用独立 PostgreSQL service，无需线上数据库密钥，保留测试截图和失败 trace。CI 的真实运行地址会在仓库建立并通过后补充。
+[CI 配置](.github/workflows/ci.yml) 在 main push 和 pull request 时运行。[查看真实运行状态](https://github.com/Sabersmaster9/shuzhan-studio/actions)。GitHub Actions 使用独立 PostgreSQL service，无需线上数据库密钥，保留测试截图和失败 trace。徽章实时展示结果，不将未完成的运行标为通过。
 
 ### 为什么覆盖这些场景
 

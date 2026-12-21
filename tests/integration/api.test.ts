@@ -364,6 +364,8 @@ describe("session, entitlement and atomic demo payment", () => {
       },
     });
     expect((await (await c.request(endpoint)).json()).access).toBe("preview");
+    const stranger = await client();
+    expect((await stranger.request("/pay", "POST", event)).status).toBe(409);
   });
   it("does not extend the subscription when different payment events race", async () => {
     const c = await client(),
@@ -405,6 +407,15 @@ describe("session, entitlement and atomic demo payment", () => {
     await db.session.update({
       where: { id: c.sessionId },
       data: { revokedAt: new Date() },
+    });
+    expect((await c.request("/api/v1/me")).status).toBe(401);
+    await db.session.update({
+      where: { id: c.sessionId },
+      data: {
+        revokedAt: null,
+        createdAt: new Date(Date.now() - 100000),
+        expiresAt: new Date(Date.now() - 1000),
+      },
     });
     expect((await c.request("/api/v1/me")).status).toBe(401);
   });

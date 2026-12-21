@@ -21,9 +21,26 @@ export async function body(request: Request): Promise<unknown> {
   const length = Number(request.headers.get("content-length") ?? 0);
   if (length > 8192)
     throw new ApiError(413, "BODY_TOO_LARGE", "请求内容过大。");
-  const text = await request.text();
-  if (Buffer.byteLength(text) > 8192)
-    throw new ApiError(413, "BODY_TOO_LARGE", "请求内容过大。");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = request.body?.getReader();
+  if (reader) {
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > 8192) {
+          await reader.cancel();
+          throw new ApiError(413, "BODY_TOO_LARGE", "请求内容过大。");
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  const text = Buffer.concat(chunks).toString("utf8");
   try {
     return JSON.parse(text);
   } catch {
