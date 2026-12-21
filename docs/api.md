@@ -1,0 +1,114 @@
+# HTTP API
+
+基础 URL 为部署域名，开发时为 `http://localhost:3000`。所有写操作使用 `Content-Type: application/json`，浏览器必须同源；CLI 可以不带 Origin。请求上限 8 KiB。数值必须为 JSON number，拒绝数字字符串、空值、布尔、未知字段与非有限值。
+
+## 会话与错误
+
+`POST /api/v1/sessions`，请求 `{}`。创建匿名用户并设置 HttpOnly Cookie，返回 `{sessionId}`；同一有效会话重复调用不会新建身份。Cookie 创建后 30 天过期。`GET /api/v1/me` 返回 sessionId、draft、latestReportId 与 subscription 摘要。
+
+错误示例：
+
+```json
+{
+  "error": {
+    "code": "VERSION_CONFLICT",
+    "message": "答案已在另一个页面更新。请载入最新答案后重试。",
+    "requestId": "可关联到服务端最小错误日志的UUID"
+  }
+}
+```
+
+422 错误还含 `fieldErrors`，例如 `{ "data.age": ["..."] }`。HTTP 响应也包含 X-Request-Id。错误不返回 Cookie、数据库详情或堆栈。
+
+| 状态      | 语义                                     |
+| --------- | ---------------------------------------- |
+| 200 / 201 | 成功、安全重放 / 创建或返回活动草稿      |
+| 400       | 无效 JSON                                |
+| 401       | 缺失、过期或撤销的会话                   |
+| 403       | 跨源写入或模拟支付关闭                   |
+| 404       | 资源不存在，或不属于当前用户；不区分二者 |
+| 409       | 版本、状态或支付事件内容冲突             |
+| 413 / 415 | 请求过大 / 不是 JSON 内容类型            |
+| 422       | 字段、类型、范围或组合业务约束不符       |
+| 500       | 未预期失败；事务回滚，返回通用错误       |
+
+## 测评
+
+- `POST /api/v1/assessments`，`{}`：返回活动草稿；没有则创建。并发调用也只有一个草稿。
+- `GET /api/v1/assessments/:id`：自己的答案、version、completedSteps、nextStep、updatedAt。无计算或付费结果。
+- `PUT /api/v1/assessments/:id/steps/:step`：保存一组答案。形如 `{"expectedVersion":0,"data":{"goal":"lose"}}`。
+- `POST /api/v1/assessments/:id/submit`：形如 `{"expectedVersion":8}`。从数据库读取完整答案计算并持久化。重复提交同一已提交记录返回同一记录标识。
+- `GET /api/v1/assessments/:id/result`：检查归属与订阅后返回免费或完整报告；未提交返回 409。
+
+| step     | data 字段 | 合法值                                         |
+| -------- | --------- | ---------------------------------------------- |
+| goal     | goal      | `lose` / `maintain` / `gain`                   |
+| sex      | sex       | `female` / `male`，仅作基础代谢公式参数        |
+| age      | age       | 整数 18–80                                     |
+| height   | heightCm  | 数字 120–230，最多一位小数                     |
+| weight   | weightKg  | 数字 35–250，最多一位小数                      |
+| target   | targetKg  | 数字 35–250，最终提交校验目标方向与 BMI 下限   |
+| exercise | exercise  | `rarely` / `sometimes` / `regularly` / `often` |
+| activity | activity  | `sedentary` / `light` / `moderate` / `active`  |
+
+允许草稿乱序保存。每次变更必须携带最新版本；相同已保存值重放无副作用，不增加版本。旧版本的新值返回 409；客户端应载入最新答案并让用户确认。后端在 submit 阶段统一检查跨字段约束。submitted 后不可原地修改，新测评产生新记录。
+
+免费响应字段严格为 `assessmentId`、`access: preview`、`computedAt`、`summary`、`subscription`、`benefits`、`locked: true`。会员响应增加 `details`，其中包含热量、目标日期、曲线、建议和算法版本。免费响应中不存在 `details`，不会发送真实付费曲线供前端遮盖。
+
+## 模拟支付
+
+`POST /pay`：
+
+```json
+{
+  "eventId": "d38d6223-4597-4b23-bb62-29f61da35c63",
+  "assessmentId": "自己的已提交测评UUID",
+  "planCode": "studio_30d"
+}
+```
+
+需要本人有效会话。计划来自服务端固定配置：标价 ¥29、演示实付 ¥0、30 天、不自动续费。成功返回 eventId、assessmentId、`mode: demo` 和 `{subscription: {active, expiresAt}}`。
+
+相同 eventId + 相同归属/测评/方案重放返回原结果；相同 eventId 改内容返回 409。不同事件同时支付也不延长仍有效的订阅。到期后用新事件可创建新一期；旧事件始终返回它原来处理的结果，不重新激活订阅。
+
+## 完整 cURL 演示
+
+以下为 Bash / Git Bash，依赖 `curl` 和 `jq`。PowerShell 请使用 `curl.exe`，或直接用项目页面。Cookie jar 是凭证，勿提交到仓库。
+
+```bash
+BASE=http://localhost:3000
+curl -sS -c cookies.txt -H 'Content-Type: application/json' -d '{}' "$BASE/api/v1/sessions"
+ASSESSMENT=$(curl -sS -b cookies.txt -H 'Content-Type: application/json' -d '{}' "$BASE/api/v1/assessments" | jq -r .id)
+VERSION=0
+
+save_step() {
+  local step="$1" data="$2" response
+  response=$(curl --fail-with-body -sS -b cookies.txt -X PUT \
+    -H 'Content-Type: application/json' \
+    -d "{\"expectedVersion\":$VERSION,\"data\":$data}" \
+    "$BASE/api/v1/assessments/$ASSESSMENT/steps/$step") || return 1
+  VERSION=$(echo "$response" | jq -r .version)
+}
+
+save_step goal '{"goal":"lose"}'
+save_step sex '{"sex":"female"}'
+save_step age '{"age":30}'
+save_step height '{"heightCm":165}'
+save_step weight '{"weightKg":70}'
+save_step target '{"targetKg":65}'
+save_step exercise '{"exercise":"sometimes"}'
+save_step activity '{"activity":"light"}'
+
+curl --fail-with-body -sS -b cookies.txt -H 'Content-Type: application/json' \
+  -d "{\"expectedVersion\":$VERSION}" "$BASE/api/v1/assessments/$ASSESSMENT/submit"
+curl -sS -b cookies.txt "$BASE/api/v1/assessments/$ASSESSMENT/result" | jq .
+
+# 保持事件不变可反复调用，日期不会重复延长；新身份演示需换新 eventId。
+EVENT_ID=$(node -e 'console.log(crypto.randomUUID())')
+curl --fail-with-body -sS -b cookies.txt -H 'Content-Type: application/json' \
+  -d "{\"eventId\":\"$EVENT_ID\",\"assessmentId\":\"$ASSESSMENT\",\"planCode\":\"studio_30d\"}" \
+  "$BASE/pay"
+curl -sS -b cookies.txt "$BASE/api/v1/assessments/$ASSESSMENT/result" | jq .
+```
+
+存活检查：`GET /api/health`，返回服务名与 ok，不暴露连接字符串或数据库结构。

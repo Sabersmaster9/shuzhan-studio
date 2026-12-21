@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+}
+
+enum AssessmentStatus {
+  draft
+  submitted
+}
+
+enum Goal {
+  lose
+  maintain
+  gain
+}
+
+enum Sex {
+  female
+  male
+}
+
+enum Exercise {
+  rarely
+  sometimes
+  regularly
+  often
+}
+
+enum Activity {
+  sedentary
+  light
+  moderate
+  active
+}
+
+enum SubscriptionStatus {
+  active
+  inactive
+}
+
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  sessions      Session[]
+  assessments   Assessment[]
+  subscription  Subscription?
+  paymentEvents PaymentEvent[]
+  @@map("users")
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique @db.VarChar(64)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Assessment {
+  id            String           @id @default(uuid()) @db.Uuid
+  userId        String           @db.Uuid
+  status        AssessmentStatus @default(draft)
+  version       Int              @default(0)
+  schemaVersion Int              @default(1)
+  goal          Goal?
+  sex           Sex?
+  age           Int?
+  heightCm      Decimal?         @db.Decimal(5, 1)
+  weightKg      Decimal?         @db.Decimal(5, 1)
+  targetKg      Decimal?         @db.Decimal(5, 1)
+  exercise      Exercise?
+  activity      Activity?
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime         @updatedAt @db.Timestamptz(3)
+  submittedAt   DateTime?        @db.Timestamptz(3)
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  result        AssessmentResult?
+  paymentEvents PaymentEvent[]
+  @@index([userId, createdAt])
+  @@map("assessments")
+}
+
+model AssessmentResult {
+  id               String     @id @default(uuid()) @db.Uuid
+  assessmentId     String     @unique @db.Uuid
+  inputVersion     Int
+  algorithmVersion String     @db.VarChar(40)
+  inputSnapshot    Json
+  report           Json
+  computedAt       DateTime   @default(now()) @db.Timestamptz(3)
+  assessment       Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  @@map("assessment_results")
+}
+
+model Subscription {
+  id                 String             @id @default(uuid()) @db.Uuid
+  userId             String             @unique @db.Uuid
+  status             SubscriptionStatus @default(inactive)
+  planCode           String             @db.VarChar(40)
+  currentPeriodStart DateTime           @db.Timestamptz(3)
+  currentPeriodEnd   DateTime           @db.Timestamptz(3)
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("subscriptions")
+}
+
+model PaymentEvent {
+  id                 String     @id @default(uuid()) @db.Uuid
+  eventId            String     @unique @db.Uuid
+  userId             String     @db.Uuid
+  assessmentId       String     @db.Uuid
+  planCode           String     @db.VarChar(40)
+  requestFingerprint String     @db.VarChar(64)
+  outcome            Json
+  createdAt          DateTime   @default(now()) @db.Timestamptz(3)
+  user               User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessment         Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+  @@map("payment_events")
+}

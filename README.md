@@ -1,0 +1,140 @@
+# 舒展 Studio
+
+居家普拉提与轻运动主题的健康测评。支持匿名分步保存、进度恢复、服务端计算、免费摘要、模拟支付与完整报告；实际 PostgreSQL 集成测试验证并发和事务，Playwright 验证桌面与移动端的完整流程。
+
+线上地址：部署配置中，尚未发布。项目现阶段可本地完整运行，不将本地通过状态当作线上验收。
+
+## 本地启动
+
+需要 Node.js 24、npm、Docker Desktop（或本机 PostgreSQL 17）。无需 Supabase 账号即可本地开发。
+
+```sh
+npm ci
+cp .env.example .env
+docker compose up -d --wait
+npm run db:migrate
+npm run dev
+```
+
+Windows PowerShell 使用 `Copy-Item .env.example .env` 代替 `cp`。打开 <http://localhost:3000>。Docker 数据卷持久保存本地数据；PostgreSQL 仅绑定本机 `127.0.0.1:54329`。首次启动会同时创建开发库 `shuzhan` 与测试库 `shuzhan_test`。
+
+生产构建：`npm run build`，然后 `npm start`。构建不执行数据库迁移，也不自动填充演示数据。
+
+## 一键测试与 CI
+
+完成上面的依赖安装和数据库启动后，首次安装测试浏览器：
+
+```sh
+npx playwright install chromium
+npm test
+```
+
+`npm test` 顺序执行单元测试、生产构建、测试数据库迁移、HTTP 集成测试和桌面/移动端 Chromium E2E，并自动启动及关闭 3101 端口测试服务。请保持该端口空闲。测试拒绝本机以外的数据库主机和非 `shuzhan_test` 数据库名；测试数据库连接由 `TEST_DATABASE_URL` 指定，默认使用 Compose 创建的本地测试库。
+
+| 命令                       | 内容                                           |
+| -------------------------- | ---------------------------------------------- |
+| `npm run test:unit`        | 健康算法、输入约束、进度和权限映射，无需数据库 |
+| `npm run test:integration` | 实际 HTTP + PostgreSQL；需先 `npm run build`   |
+| `npm run test:e2e`         | 桌面和移动尺寸 Chromium；需先构建和安装浏览器  |
+| `npm run lint`             | Next.js、React、TypeScript ESLint 检查         |
+| `npm run typecheck`        | TypeScript strict 检查                         |
+| `npm run format:check`     | 源码与文档格式检查                             |
+
+[CI 配置](.github/workflows/ci.yml) 在 main push 和 pull request 时运行。GitHub Actions 使用独立 PostgreSQL service，无需线上数据库密钥，保留测试截图和失败 trace。CI 的真实运行地址会在仓库建立并通过后补充。
+
+### 为什么覆盖这些场景
+
+- **算法正确性**：独立手算样例，BMI 分界值，参数上下界、缺失/错误类型、非有限值、目标方向矛盾、零体重变化、热量下限与预测范围。避免用函数自身生成期望值。
+- **持久化**：乱序填写、重复提交、保留其他步骤、版本冲突、并发修改、并发创建草稿。恢复读取数据库，不依赖本地缓存假装持久化。
+- **提交一致性**：不完整输入拒绝，重复提交唯一结果，保存与提交竞争时结果与输入快照一致。
+- **访问控制**：缺失和撤销会话、访问其他用户记录、免费字段白名单、恢复接口与 HTML 不泄露付费字段、订阅到期降级。
+- **支付**：重复事件、事件内容冲突、不同事件并发、不重复延长有效期、未提交/他人测评拒绝；通过测试库触发器故意让事件写入失败，验证订阅激活也一起回滚。
+- **真实用户路径**：填写后关闭页面并恢复、刷新、免费摘要、模拟支付、完整报告、非法输入提示与保存失败重试。
+
+未覆盖：真实支付供应商与邮件（未集成），完整 Safari/Firefox 兼容组合、生产压测和网络长期故障（两天范围内优先核心行为）。移动 E2E 使用 Chromium 的手机尺寸模拟，不等于真实 iOS Safari 测试。线上环境仍需另行验收。
+
+## 架构与数据库
+
+Next.js App Router + TypeScript，Prisma 7 PostgreSQL 驱动适配器，Zod，Vitest，Playwright。界面使用原生 CSS 设计变量和原创 SVG 插画，无第三方字体与广告追踪请求。
+
+```mermaid
+flowchart LR
+  UI[问卷与报告] --> HTTP[会话 / 校验 / HTTP 错误]
+  HTTP --> Services[测评和订阅服务]
+  Services --> Model[确定性健康模型]
+  Services --> DB[(PostgreSQL)]
+  Services --> DTO[免费 / 完整字段白名单]
+  DTO --> UI
+```
+
+```mermaid
+erDiagram
+  users ||--o{ sessions : owns
+  users ||--o{ assessments : completes
+  assessments ||--o| assessment_results : produces
+  users ||--o| subscriptions : has
+  users ||--o{ payment_events : triggers
+  assessments ||--o{ payment_events : references
+```
+
+`assessments` 的核心答案是枚举、整数和 Decimal 列，草稿允许为空；`assessment_results` 保存版本化的 JSONB 输入快照与计算报告。报告不用于大规模指标查询，JSONB 能将同一算法版本的完整结果作为一个原子值保存；若后续需要结果筛选与统计，可将 BMI、摄入量等提升为独立索引列。
+
+`subscriptions` 是会员状态的唯一来源，用户表不重复存 `isPaid`。支付事件的 eventId 全局唯一。迁移包含范围检查、提交完整性、有效期检查，以及“每位用户最多一个草稿”的部分唯一索引。Supabase 环境下全部业务表开启 RLS，不给浏览器角色直接读写权限，访问统一经过服务端。
+
+- **增量保存**：请求指定一个问题组和 `expectedVersion`。事务锁定测评行，相同值安全重放；有变化时版本必须匹配，更新只影响该组并增加版本。冲突返回 409，界面要求载入最新答案并确认。
+- **恢复**：从有效字段推导已完成步骤和首个缺失项。回退与修改不会抹去其他步骤。
+- **提交**：与保存使用同一行锁，读取数据库答案；结果、输入版本和 submitted 状态在一个事务内写入。已提交测评不能再修改；重新测评创建新草稿，旧报告保留。
+- **支付**：事务锁定用户行、去重事件、激活订阅、记录事件。相同事件的相同内容重放返回原结果，不同内容冲突；不同事件并发也不叠加仍有效的 30 天权益。
+- **响应保护**：免费和完整 DTO 分别按字段白名单构造；HTML 只渲染公开外壳。结果、会话接口为 `private, no-store`，不进入共享缓存。
+
+## API 与可重放支付
+
+完整路径、错误结构和逐步 cURL 见 [API 文档](docs/api.md)。会话 Cookie 是访问凭证，sessionId 和 assessmentId 仅标识记录。不可用一个裸 sessionId 访问任意用户健康信息。
+
+下面使用已有 Cookie jar 和已提交测评，重复执行同一事件不会改变订阅到期日：
+
+```sh
+curl -b cookies.txt -H 'Content-Type: application/json' \
+  -X POST http://localhost:3000/pay \
+  -d '{"eventId":"d38d6223-4597-4b23-bb62-29f61da35c63","assessmentId":"替换为自己的已提交测评UUID","planCode":"studio_30d"}'
+```
+
+`/pay` 是显式模拟支付接口，仅在 `DEMO_PAYMENTS_ENABLED=true` 时开放。它验证当前会话和测评归属，不验证真实支付供应商签名，不应用于生产收款。客户端不能指定会员状态、价格、有效期或另一个 userId。
+
+创建一份已经付费的合成示例：
+
+```sh
+npm run db:seed
+```
+
+输出 sessionId 和 assessmentId，访问凭证保存在忽略文件 `.local/paid-demo.json`，不打印、不提交 Git。评审用的线上已支付 sessionId 和凭证交付方式在上线后写入私下交付清单。
+
+## 演示模型的假设
+
+模型版本 `mifflin-demo-v1`。输入：目标、所选生理参数、年龄、身高、体重、目标体重、运动频率和整体日常活动量。
+
+1. BMI = kg / m²，在舍入前按 18.5、25、30 分区，显示两位小数，页面显示一位。
+2. Mifflin–St Jeor 基础代谢 = 10 × kg + 6.25 × cm − 5 × 年龄 + 系数（男性参数 +5，女性参数 −161）。
+3. 活动系数为 1.2 / 1.375 / 1.55 / 1.725。运动频率只用于起步节奏，不再额外计算一次运动消耗。
+4. 减重/增重摄入调整为估算维持热量的 15%，最多 400 kcal/天。减重演示下限为女性参数 1200、男性参数 1500 kcal/天。维持目标采用维持摄入。
+5. 日期 = 计算日（UTC）+ 向上取整的 `abs(目标kg − 当前kg) × 7700 / abs(实际采用的每日摄入差值)`。只有方向一致、非零差值且两年内才预测。目标等于当前时返回维持状态、计算日和单个曲线点。
+6. 13 个曲线采样点使用同一假设，末点精确落在目标体重与目标日期。报告持久保存，GET 不重新向后推算日期。
+
+支持范围：18–80 岁、120–230 cm、35–250 kg，测量值最多一位小数。减重目标不能高于当前值，增重不能低于当前值，维持必须相同；拒绝降至 BMI 18.5 以下的减重目标。这些是演示模型约束，不是健康或疾病诊断标准。
+
+基础代谢公式参考：Mifflin et al., _A new predictive equation for resting energy expenditure in healthy individuals_, 1990, [PubMed](https://pubmed.ncbi.nlm.nih.gov/2305711/)。静态热量模型、阈值和运动分钟数是本演示的简化配置，未经临床验证，不能代替个体营养、医疗或运动建议。
+
+## 部署
+
+步骤见 [部署说明](docs/deployment.md)。Vercel 托管应用、Supabase 托管 PostgreSQL；需配置服务端 `DATABASE_URL`、迁移用 `DIRECT_URL`、`APP_ORIGIN` 和 `DEMO_PAYMENTS_ENABLED`。数据库凭证不使用 `NEXT_PUBLIC_` 前缀。
+
+创建表的 migration 在受控部署阶段执行，不在每次请求或每次生产构建时重置数据库。数据库和函数尽量使用相近区域。正式提交前必须从评审所在网络验证公网链接以及整个流程。
+
+## 当前边界
+
+- 匿名会话创建后有效 30 天；清除 Cookie 或换设备无法恢复。会话令牌仅在 Cookie 中发送，数据库只存摘要，线上设置 Secure / HttpOnly / SameSite。
+- 所有数据仍属于健康相关信息，演示推荐使用虚构资料。无姓名、邮箱、广告追踪；尚未提供自助删除和自动到期清理任务，清除 Cookie 不会清除数据库记录。
+- 公网长期运营前需增加滥用限流、监控、数据保留/删除机制、真实认证与真实支付验证。本项目范围是可验证的匿名测评闭环。
+- 使用参考站理解业务，不复制其源码、私有 API、素材或营销背书。实际观察与未验证项见 [参考流程记录](docs/reference-flow.md)。
+
+AI 协作决策记录见 [协作复盘](docs/ai-retrospective.md)，由提交者在最终交付前校对。

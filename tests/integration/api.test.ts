@@ -1,0 +1,439 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { db } from "../../src/server/db";
+import { steps, type AssessmentDTO } from "../../src/domain/assessment";
+import { standard } from "../fixtures";
+
+const base = process.env.TEST_BASE_URL ?? "http://localhost:3101";
+const users: string[] = [];
+type Client = {
+  cookie: string;
+  sessionId: string;
+  userId: string;
+  request: (path: string, method?: string, data?: unknown) => Promise<Response>;
+};
+beforeAll(() => {
+  const url = new URL(process.env.DATABASE_URL!);
+  if (
+    url.pathname !== "/shuzhan_test" ||
+    !["localhost", "127.0.0.1", "postgres"].includes(url.hostname)
+  )
+    throw new Error("Unsafe integration database target");
+});
+afterAll(async () => {
+  await db.user.deleteMany({ where: { id: { in: users } } });
+  await db.$disconnect();
+});
+async function client(): Promise<Client> {
+  const response = await fetch(`${base}/api/v1/sessions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  expect(response.status).toBe(201);
+  const { sessionId } = await response.json();
+  const cookie = response.headers.get("set-cookie")!.split(";")[0];
+  const session = await db.session.findUniqueOrThrow({
+    where: { id: sessionId },
+  });
+  users.push(session.userId);
+  return {
+    cookie,
+    sessionId,
+    userId: session.userId,
+    request: (path, method = "GET", data) =>
+      fetch(`${base}${path}`, {
+        method,
+        headers: {
+          cookie,
+          ...(data === undefined ? {} : { "content-type": "application/json" }),
+        },
+        body: data === undefined ? undefined : JSON.stringify(data),
+      }),
+  };
+}
+async function draft(c: Client): Promise<AssessmentDTO> {
+  const response = await c.request("/api/v1/assessments", "POST", {});
+  expect(response.status).toBe(201);
+  return response.json();
+}
+async function filled(c: Client) {
+  let a = await draft(c);
+  for (const step of steps) {
+    const response = await c.request(
+      `/api/v1/assessments/${a.id}/steps/${step.key}`,
+      "PUT",
+      {
+        expectedVersion: a.version,
+        data: { [step.field]: standard[step.field] },
+      },
+    );
+    expect(response.status).toBe(200);
+    a = await response.json();
+  }
+  return a;
+}
+async function submitted(c: Client) {
+  const a = await filled(c);
+  expect(
+    (
+      await c.request(`/api/v1/assessments/${a.id}/submit`, "POST", {
+        expectedVersion: a.version,
+      })
+    ).status,
+  ).toBe(200);
+  return a;
+}
+const payBody = (assessmentId: string, eventId = randomUUID()) => ({
+  eventId,
+  assessmentId,
+  planCode: "studio_30d",
+});
+
+describe("HTTP persistence against real PostgreSQL", () => {
+  it("restores out-of-order answers, preserves other fields, and treats repeats as no-ops", async () => {
+    const c = await client(),
+      a = await draft(c);
+    const path = `/api/v1/assessments/${a.id}/steps/age`;
+    const payload = { expectedVersion: 0, data: { age: 30 } };
+    const first = await (await c.request(path, "PUT", payload)).json();
+    const replay = await (await c.request(path, "PUT", payload)).json();
+    expect(replay.version).toBe(first.version);
+    expect(replay.updatedAt).toBe(first.updatedAt);
+    expect(
+      (
+        await c.request(`/api/v1/assessments/${a.id}/steps/goal`, "PUT", {
+          expectedVersion: first.version,
+          data: { goal: "lose" },
+        })
+      ).status,
+    ).toBe(200);
+    const restored = await (
+      await c.request(`/api/v1/assessments/${a.id}`)
+    ).json();
+    expect(restored.answers).toEqual({ goal: "lose", age: 30 });
+    expect(restored.nextStep).toBe("sex");
+    expect((await (await c.request("/api/v1/me")).json()).draft.id).toBe(a.id);
+    expect((await draft(c)).id).toBe(a.id);
+    expect(
+      (await c.request(path, "PUT", { expectedVersion: 0, data: { age: 31 } }))
+        .status,
+    ).toBe(409);
+  });
+  it("serializes two conflicting updates; exactly one wins", async () => {
+    const c = await client(),
+      a = await draft(c),
+      path = `/api/v1/assessments/${a.id}/steps/age`;
+    const responses = await Promise.all(
+      [30, 31].map((age) =>
+        c.request(path, "PUT", { expectedVersion: 0, data: { age } }),
+      ),
+    );
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+    const saved = await (await c.request(`/api/v1/assessments/${a.id}`)).json();
+    expect([30, 31]).toContain(saved.answers.age);
+    expect(saved.version).toBe(1);
+  });
+  it("creates only one draft under concurrent starts", async () => {
+    const c = await client();
+    const drafts = await Promise.all([draft(c), draft(c), draft(c)]);
+    expect(new Set(drafts.map((a) => a.id)).size).toBe(1);
+    expect(
+      await db.assessment.count({
+        where: { userId: c.userId, status: "draft" },
+      }),
+    ).toBe(1);
+  });
+  it("rejects incomplete submit, then creates one immutable snapshot under duplicate submit", async () => {
+    const c = await client(),
+      a = await draft(c);
+    expect(
+      (
+        await c.request(`/api/v1/assessments/${a.id}/submit`, "POST", {
+          expectedVersion: 0,
+        })
+      ).status,
+    ).toBe(422);
+    expect(
+      await db.assessmentResult.count({ where: { assessmentId: a.id } }),
+    ).toBe(0);
+    const complete = await filled(c);
+    const responses = await Promise.all(
+      [1, 2].map(() =>
+        c.request(`/api/v1/assessments/${a.id}/submit`, "POST", {
+          expectedVersion: complete.version,
+        }),
+      ),
+    );
+    expect(responses.map((r) => r.status)).toEqual([200, 200]);
+    const r = await db.assessmentResult.findUniqueOrThrow({
+      where: { assessmentId: a.id },
+    });
+    expect(r.inputSnapshot).toEqual(standard);
+    expect(r.inputVersion).toBe(8);
+    expect(
+      (
+        await c.request(`/api/v1/assessments/${a.id}/steps/age`, "PUT", {
+          expectedVersion: 8,
+          data: { age: 32 },
+        })
+      ).status,
+    ).toBe(409);
+    expect((await draft(c)).id).not.toBe(a.id);
+  });
+  it("a racing save and submit cannot produce a mixed result snapshot", async () => {
+    const c = await client(),
+      a = await filled(c);
+    const [save, submit] = await Promise.all([
+      c.request(`/api/v1/assessments/${a.id}/steps/age`, "PUT", {
+        expectedVersion: a.version,
+        data: { age: 31 },
+      }),
+      c.request(`/api/v1/assessments/${a.id}/submit`, "POST", {
+        expectedVersion: a.version,
+      }),
+    ]);
+    expect([save.status, submit.status].sort()).toEqual([200, 409]);
+    const stored = await db.assessment.findUniqueOrThrow({
+      where: { id: a.id },
+    });
+    const result = await db.assessmentResult.findUnique({
+      where: { assessmentId: a.id },
+    });
+    if (result) {
+      expect(stored.status).toBe("submitted");
+      expect(result.inputSnapshot).toEqual(standard);
+    } else {
+      expect(stored.status).toBe("draft");
+      expect(stored.age).toBe(31);
+    }
+  });
+  it.each(["30", null, true, {}, [], 17, 81, 1e300])(
+    "blocks invalid age %j",
+    async (age) => {
+      const c = await client(),
+        a = await draft(c);
+      const response = await c.request(
+        `/api/v1/assessments/${a.id}/steps/age`,
+        "PUT",
+        { expectedVersion: 0, data: { age } },
+      );
+      expect(response.status).toBe(422);
+      expect((await response.json()).error.code).toBe("VALIDATION_ERROR");
+      expect(
+        (await db.assessment.findUniqueOrThrow({ where: { id: a.id } }))
+          .version,
+      ).toBe(0);
+    },
+  );
+  it("rejects body/field injection, non-finite raw JSON, invalid JSON and cross-origin writes", async () => {
+    const c = await client(),
+      a = await draft(c),
+      url = `${base}/api/v1/assessments/${a.id}/steps/age`;
+    expect(
+      (
+        await c.request(`/api/v1/assessments/${a.id}/steps/age`, "PUT", {
+          expectedVersion: 0,
+          data: { age: 30, subscription_status: "active" },
+        })
+      ).status,
+    ).toBe(422);
+    for (const [body, status] of [
+      ["{", 400],
+      ['{"expectedVersion":0,"data":{"age":1e999}}', 422],
+      ['{"expectedVersion":0,"data":{"age":NaN}}', 400],
+    ] as const) {
+      expect(
+        (
+          await fetch(url, {
+            method: "PUT",
+            headers: { cookie: c.cookie, "content-type": "application/json" },
+            body,
+          })
+        ).status,
+      ).toBe(status);
+    }
+    expect(
+      (
+        await fetch(url, {
+          method: "PUT",
+          headers: {
+            cookie: c.cookie,
+            "content-type": "application/json",
+            origin: "https://elsewhere.example",
+          },
+          body: "{}",
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await fetch(url, {
+          method: "PUT",
+          headers: { cookie: c.cookie, "content-type": "text/plain" },
+          body: "{}",
+        })
+      ).status,
+    ).toBe(415);
+    expect(
+      (
+        await fetch(url, {
+          method: "PUT",
+          headers: { cookie: c.cookie, "content-type": "application/json" },
+          body: JSON.stringify({ text: "x".repeat(9000) }),
+        })
+      ).status,
+    ).toBe(413);
+  });
+  it("database constraints reject invalid values even outside the API", async () => {
+    const c = await client(),
+      a = await draft(c);
+    await expect(
+      db.assessment.update({ where: { id: a.id }, data: { age: 1 } }),
+    ).rejects.toThrow();
+    await expect(
+      db.assessment.create({ data: { userId: c.userId } }),
+    ).rejects.toThrow();
+  });
+});
+describe("session, entitlement and atomic demo payment", () => {
+  it("returns no paid fields anywhere before payment; unlocks after payment; replay is stable", async () => {
+    const c = await client(),
+      a = await submitted(c);
+    const endpoint = `/api/v1/assessments/${a.id}/result`;
+    const before = await c.request(endpoint),
+      preview = await before.json();
+    expect(before.headers.get("cache-control")).toContain("no-store");
+    expect(preview.access).toBe("preview");
+    expect(preview).not.toHaveProperty("details");
+    expect(JSON.stringify(preview)).not.toMatch(
+      /suggestedKcal|curve|targetDate|bmr|advice/,
+    );
+    const resume = await (
+      await c.request(`/api/v1/assessments/${a.id}`)
+    ).json();
+    expect(Object.keys(resume).sort()).toEqual(
+      [
+        "id",
+        "status",
+        "version",
+        "answers",
+        "completedSteps",
+        "nextStep",
+        "updatedAt",
+      ].sort(),
+    );
+    expect(
+      JSON.stringify(await (await c.request("/api/v1/me")).json()),
+    ).not.toMatch(/suggestedKcal|curve|targetDate|inputSnapshot/);
+    const html = await (await c.request(`/results/${a.id}`)).text();
+    expect(html).not.toContain("suggestedKcal");
+    expect(html).not.toContain("2027-05-02");
+    const event = payBody(a.id);
+    const pay = await c.request("/pay", "POST", event),
+      outcome = await pay.json();
+    expect(pay.status).toBe(200);
+    expect(await (await c.request("/pay", "POST", event)).json()).toEqual(
+      outcome,
+    );
+    expect(await (await c.request(endpoint)).json()).toMatchObject({
+      access: "full",
+      details: { suggestedKcal: 1660 },
+    });
+    expect(await db.paymentEvent.count({ where: { userId: c.userId } })).toBe(
+      1,
+    );
+    expect(
+      (await (await c.request("/pay", "POST", payBody(a.id))).json())
+        .subscription.expiresAt,
+    ).toBe(outcome.subscription.expiresAt);
+    const otherAssessment = await submitted(c);
+    expect(
+      (
+        await c.request("/pay", "POST", {
+          ...event,
+          assessmentId: otherAssessment.id,
+        })
+      ).status,
+    ).toBe(409);
+    await db.subscription.update({
+      where: { userId: c.userId },
+      data: {
+        currentPeriodStart: new Date(Date.now() - 100000),
+        currentPeriodEnd: new Date(Date.now() - 1000),
+      },
+    });
+    expect((await (await c.request(endpoint)).json()).access).toBe("preview");
+  });
+  it("does not extend the subscription when different payment events race", async () => {
+    const c = await client(),
+      a = await submitted(c);
+    const responses = await Promise.all(
+      [1, 2, 3].map(() => c.request("/pay", "POST", payBody(a.id))),
+    );
+    expect(responses.map((r) => r.status)).toEqual([200, 200, 200]);
+    const outcomes = await Promise.all(responses.map((r) => r.json()));
+    expect(new Set(outcomes.map((o) => o.subscription.expiresAt)).size).toBe(1);
+  });
+  it("denies missing/expired sessions, other users, and unsubmitted payment", async () => {
+    const c = await client(),
+      stranger = await client(),
+      a = await draft(c);
+    expect((await fetch(`${base}/api/v1/me`)).status).toBe(401);
+    for (const suffix of ["", "/result"])
+      expect(
+        (await stranger.request(`/api/v1/assessments/${a.id}${suffix}`)).status,
+      ).toBe(404);
+    expect(
+      (
+        await stranger.request(`/api/v1/assessments/${a.id}/steps/age`, "PUT", {
+          expectedVersion: 0,
+          data: { age: 30 },
+        })
+      ).status,
+    ).toBe(404);
+    expect((await stranger.request("/pay", "POST", payBody(a.id))).status).toBe(
+      404,
+    );
+    expect((await c.request("/pay", "POST", payBody(a.id))).status).toBe(409);
+    expect((await c.request("/api/v1/assessments/not-a-uuid")).status).toBe(
+      404,
+    );
+    expect(await db.paymentEvent.count({ where: { userId: c.userId } })).toBe(
+      0,
+    );
+    await db.session.update({
+      where: { id: c.sessionId },
+      data: { revokedAt: new Date() },
+    });
+    expect((await c.request("/api/v1/me")).status).toBe(401);
+  });
+  it("rolls back subscription activation when payment event persistence fails", async () => {
+    const c = await client(),
+      a = await submitted(c),
+      event = payBody(a.id);
+    // Only this random event is rejected, only in the guarded disposable test database.
+    await db.$executeRawUnsafe(
+      `CREATE OR REPLACE FUNCTION reject_test_payment() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW."eventId" = '${event.eventId}'::uuid THEN RAISE EXCEPTION 'test failure'; END IF; RETURN NEW; END; $$`,
+    );
+    await db.$executeRawUnsafe(
+      "CREATE TRIGGER payment_test_failure BEFORE INSERT ON payment_events FOR EACH ROW EXECUTE FUNCTION reject_test_payment()",
+    );
+    try {
+      expect((await c.request("/pay", "POST", event)).status).toBe(500);
+      expect(
+        await db.subscription.findUnique({ where: { userId: c.userId } }),
+      ).toBeNull();
+      expect(await db.paymentEvent.count({ where: { userId: c.userId } })).toBe(
+        0,
+      );
+    } finally {
+      await db.$executeRawUnsafe(
+        "DROP TRIGGER IF EXISTS payment_test_failure ON payment_events",
+      );
+      await db.$executeRawUnsafe(
+        "DROP FUNCTION IF EXISTS reject_test_payment()",
+      );
+    }
+  });
+});
