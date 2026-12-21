@@ -10,10 +10,12 @@
 2. Supabase 的 Oregon 是数据库所在区域，不是账号国籍或注册限制；无需因为使用中国手机号或美国网络节点重建。
 3. Codex 取得用户存入本地忽略文件的数据库连接配置后，验证连接、SSL 和目标项目，先执行迁移再部署。不将连接密码打印到聊天、日志或 Git。
 4. 仓库根目录提供 `render.yaml`：Node 24、Oregon、Free Web Service、构建 `npm ci --include=dev && npm run build`、启动 `npm start -- --hostname 0.0.0.0`、健康检查 `/api/health`。Next.js 使用 Render 提供的 PORT。
-5. Blueprint 初次创建只提示填写服务端 DATABASE_URL；APP_ORIGIN 从该服务的 RENDER_EXTERNAL_URL 引用，不能硬编码一个尚未分配的域名。自定义域名启用后，按实际 HTTPS origin 更新 APP_ORIGIN。
+5. Blueprint 初次创建只提示填写服务端 DATABASE_URL；APP_ORIGIN 从该服务的 RENDER_EXTERNAL_URL 引用。手动建服务时，代码也支持从 Render 自动提供的 RENDER_EXTERNAL_URL 验证请求来源，无需猜测尚未分配的域名。自定义域名启用后，按实际 HTTPS origin 更新 APP_ORIGIN。
 6. 推荐给常驻 Node 服务使用 Connect 中复制的 Session pooler URI。pooler 主机不能只凭区域猜测，必须复制控制台的实际值。迁移使用 Direct connection，IPv4 网络可评估 Session pooler；不能使用 Transaction pooler 执行迁移。SSL 校验按供应商证书配置，不关闭证书验证。
 7. Free 方案不支持 pre-deploy command 和 Shell；所以此配置不在每次启动时运行迁移，也不把迁移或 seed 混进 build。迁移由受控的本地部署步骤完成。
 8. 自动部署等待关联提交的 CI 检查通过；配置文件本身的存在不代表已上线，仍需在 Render 控制台创建资源并执行完整公网验收。
+
+Supabase 运行时连接串使用 `sslmode=verify-full`，并设置 `NODE_EXTRA_CA_CERTS=./certs/supabase-prod-ca-2021.crt`。仓库中的文件是从当前项目数据库设置下载的公开根证书，来源和指纹见 [证书说明](../certs/README.md)。本地 Prisma 迁移使用独立连接串参数 `sslmode=require&sslaccept=strict&sslcert=本机证书绝对路径`；不把这个本机路径复制到 Render。
 
 免费 Web Service 连续 15 分钟无入站访问会休眠，下次打开通常需要约一分钟唤醒。数据存储在 Supabase，不依赖 Render 临时磁盘。该冷启动会影响评审首屏，提交时要如实说明；如需无休眠实例，先核对当时价格，由用户决定是否付费。不要通过虚假或第三方身份资料绕过任何平台验证。
 

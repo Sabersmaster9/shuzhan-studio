@@ -52,7 +52,10 @@ export function checkOrigin(request: Request) {
   if (request.headers.get("sec-fetch-site") === "cross-site")
     throw new ApiError(403, "ORIGIN_REJECTED", "请从本站发起操作。");
   const origin = request.headers.get("origin");
-  const allowed = process.env.APP_ORIGIN ?? new URL(request.url).origin;
+  const allowed =
+    process.env.APP_ORIGIN ??
+    process.env.RENDER_EXTERNAL_URL ??
+    new URL(request.url).origin;
   if (origin && origin !== allowed)
     throw new ApiError(403, "ORIGIN_REJECTED", "请从本站发起操作。");
   // Origin-less CLI clients are supported; browser writes require JSON to prevent form CSRF.
