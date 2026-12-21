@@ -1,0 +1,29 @@
+# No database is created here; use the existing Supabase Oregon project.
+# Apply migrations separately before the initial application deployment.
+services:
+  - type: web
+    name: shuzhan-studio
+    runtime: node
+    region: oregon
+    plan: free
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start -- --hostname 0.0.0.0
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.15.0
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: DEMO_PAYMENTS_ENABLED
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_ORIGIN
+        fromService:
+          name: shuzhan-studio
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL

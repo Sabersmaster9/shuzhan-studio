@@ -128,7 +128,7 @@ npm run db:seed
 
 ## 部署
 
-步骤见 [部署说明](docs/deployment.md)。Vercel 托管应用、Supabase 托管 PostgreSQL；需配置服务端 `DATABASE_URL`、迁移用 `DIRECT_URL`、`APP_ORIGIN` 和 `DEMO_PAYMENTS_ENABLED`。数据库凭证不使用 `NEXT_PUBLIC_` 前缀。
+步骤见 [部署说明](docs/deployment.md)。现有数据库位于 Supabase Oregon；Vercel 注册受短信验证阻碍，当前优先采用 Render Node Web Service，仓库含 `render.yaml`。需配置服务端 `DATABASE_URL`、迁移用 `DIRECT_URL`、`APP_ORIGIN` 和 `DEMO_PAYMENTS_ENABLED`。数据库凭证不使用 `NEXT_PUBLIC_` 前缀。Render Free 空闲 15 分钟休眠，下次访问有约一分钟冷启动，公网体验仍待实际验收。
 
 创建表的 migration 在受控部署阶段执行，不在每次请求或每次生产构建时重置数据库。数据库和函数尽量使用相近区域。正式提交前必须从评审所在网络验证公网链接以及整个流程。
 
