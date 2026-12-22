@@ -1,0 +1,23 @@
+{
+  "assessmentId": "8201e1e3-04c7-44ca-9596-0c5eb4c474f6",
+  "computedAt": "2026-12-22T05:57:04.000Z",
+  "summary": {
+    "bmi": 25.71,
+    "bmiCategory": "overweight",
+    "goal": "lose",
+    "weightKg": 70,
+    "targetKg": 65,
+    "exercise": "sometimes"
+  },
+  "subscription": {
+    "active": false,
+    "expiresAt": null
+  },
+  "benefits": [
+    "每日能量与摄入量估算",
+    "目标日期与完整体重趋势",
+    "适合当前习惯的轻运动建议"
+  ],
+  "access": "preview",
+  "locked": true
+}

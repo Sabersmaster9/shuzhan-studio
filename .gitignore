@@ -9,6 +9,7 @@ playwright-report/
 !.env.test.example
 .vercel/
 .local/
+output/
 *.tsbuildinfo
 *.log
 *.docx

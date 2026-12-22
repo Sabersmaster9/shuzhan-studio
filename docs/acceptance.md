@@ -1,8 +1,8 @@
 # 线上验收记录
 
-初版公网验收：2026-12-21；本轮完善的本地验收：2026-12-22。应用：<https://shuzhan-studio.onrender.com/>；托管：Render Free Oregon；数据库：Supabase Oregon。数据均为虚构成年人的合成样例。
+初版公网验收：2026-12-21；完善版本的本地、CI 与公网接口验收：2026-12-22。应用：<https://shuzhan-studio.onrender.com/>；托管：Render Free Oregon；数据库：Supabase Oregon。数据均为虚构成年人的合成样例。
 
-首次上线代码提交：`3cfa1be`。对应真实通过的 [GitHub Actions](https://github.com/Sabersmaster9/shuzhan-studio/actions/runs/50821044131)。后续文档提交的状态以仓库 CI 徽章和 Actions 列表为准。
+完善功能提交：`479a127`，Render 已确认 Live。[对应真实通过的 GitHub Actions](https://github.com/Sabersmaster9/shuzhan-studio/actions/runs/50982620805)。首次上线提交为 `3cfa1be`。后续交付材料提交的状态以仓库 CI 徽章和 Actions 列表为准。
 
 ## 自动化质量检查
 
@@ -16,11 +16,13 @@
 
 CI 使用独立 PostgreSQL service。集成测试禁止连接线上数据库；公网验收只通过正常产品接口创建合成记录，不运行测试库重置或故障注入。
 
-本轮在本机执行 `npm test` 并通过；下面公网记录对应初版，更新版的公网复核在发布后追加。最新 CI 的真实状态以 Actions 徽章为准，不将尚未运行的检查当作已通过。
+本轮在本机执行 `npm test` 并通过，GitHub CI 也实际通过同一组检查。公开的 [公网验收摘要](evidence/live-v2.json)、[免费 JSON](evidence/preview-v2.json)、[完整 JSON](evidence/full-v2.json) 不含 Cookie，可直接比较。
+
+使用仓库内 `scripts/verify-live.mjs` 重新验证时，必须显式传入 `--create-demo-records`，详见 [评审指南](reviewer-guide.md)。脚本断言 v2 模型、150 天和非线性采样，不能仅凭健康检查成功判定新版已部署。另使用既有合成凭证只读确认 v1 仍为 132 天，未被重算覆盖。
 
 ## 公网 HTTP 验收
 
-以下 9 项均已实际通过，使用应用公网 HTTPS 域名：
+以下项目已用 v2 公开验收脚本实际通过，使用应用公网 HTTPS 域名：
 
 1. 无需托管平台登录即可访问健康检查。
 2. 创建会话，Cookie 含 Secure、HttpOnly、SameSite=Lax；HTTPS 同源写入成功。
@@ -29,10 +31,13 @@ CI 使用独立 PostgreSQL service。集成测试禁止连接线上数据库；�
 5. 免费响应不含 details、热量、预测日期、曲线、基础代谢或建议；使用 private/no-store。
 6. 独立会话访问原测评与原报告均返回 404。
 7. 模拟支付成功，相同事件重放结果一致；不同新事件也不会延长仍有效的权益。
-8. 完整报告重新请求后保持解锁，独立手算样例基础代谢为 1420，曲线为 13 点。
+8. 完整报告重新请求后保持解锁，标准样例基础代谢为 1420、摄入 1660、约 150 天、13 个非线性采样点，算法为 v2。
 9. 非本站 Origin 的浏览器写请求返回 403。
+10. 首页返回 200，无需平台登录；单独确认旧 v1 报告仍原样可读。
 
 ## 公网浏览器验收
+
+2026-12-22 使用浏览器实际填写八步，在第三步后刷新恢复到身高，生成 v2 报告并刷新保持结果。此次浏览器沿用有效会员 Cookie，因此直接显示完整报告；免费到支付的公网验证由独立合成身份的 HTTP 验收覆盖，本地桌面/手机 E2E 也覆盖相同用户路径。没有将此次会员浏览器体验写成全新免费会话体验。
 
 实际完成：首页开始 → 目标/参数/年龄 → 回首页 → 继续测评恢复到身高 → 完成其他五步 → 复核 → 免费报告 → 刷新 → 模拟支付 → 完整报告 → 刷新后仍解锁。
 

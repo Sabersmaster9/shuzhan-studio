@@ -1,0 +1,23 @@
+{
+  "base": "https://shuzhan-studio.onrender.com",
+  "verifiedAt": "2026-12-22T05:56:16.810Z",
+  "checks": [
+    "public health endpoint",
+    "public root page",
+    "Secure / HttpOnly / SameSite session cookie",
+    "saved answers and next step restored through a fresh request",
+    "eight-step submission",
+    "preview field allowlist and no-store cache policy",
+    "independent identity cannot read another assessment or report",
+    "payment replay and distinct events do not extend active access",
+    "persisted v2 report: 150 days, 13 nonlinear samples, stable date",
+    "cross-origin writes rejected"
+  ],
+  "status": "passed",
+  "algorithmVersion": "mifflin-dynamic-demo-v2",
+  "estimatedDays": 150,
+  "sessionId": "1042310f-ed1e-44d7-8097-040b6f165f78",
+  "assessmentId": "8201e1e3-04c7-44ca-9596-0c5eb4c474f6",
+  "expiresAt": "2027-01-21T05:57:13.070Z",
+  "completedAt": "2026-12-22T05:57:17.161Z"
+}

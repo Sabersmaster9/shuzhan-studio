@@ -6,7 +6,9 @@
 
 线上体验：**<https://shuzhan-studio.onrender.com/>**。Render Free + Supabase Oregon，支持完整测评与模拟支付；无真实扣费。空闲 15 分钟后首次访问可能需要约一分钟唤醒。
 
-[验收记录](docs/acceptance.md)：初版已完成公网主流程和接口验收；本轮完善版本本地通过 73 个单元测试、20 个集成测试和 12 个桌面/移动 E2E。最新提交的 CI 实际状态见上方徽章。
+[验收记录](docs/acceptance.md)：完善版本已于 2026-12-22 上线，73 个单元测试、20 个集成测试和 12 个桌面/移动 E2E 均通过 [真实 CI](https://github.com/Sabersmaster9/shuzhan-studio/actions/runs/50982620805)。公网 v2 接口验收通过，新报告为约 150 天，旧版报告保留约 132 天。
+
+**评审从这里开始：[成果查看、手动体验、一键验收与交付清单](docs/reviewer-guide.md)。** 数据库关系见 [独立 Schema 图](docs/schema.md)，免费与完整响应见 [公开合成对比样例](docs/evidence)。
 
 本轮完善了切页时的草稿复用、加载文案、统一字体、小插画、动态情景估算和带来源的健康说明。已有报告保留原结果；选择“重新测评”可生成新模型报告。
 

@@ -1,0 +1,94 @@
+{
+  "assessmentId": "8201e1e3-04c7-44ca-9596-0c5eb4c474f6",
+  "computedAt": "2026-12-22T05:57:04.000Z",
+  "summary": {
+    "bmi": 25.71,
+    "bmiCategory": "overweight",
+    "goal": "lose",
+    "weightKg": 70,
+    "targetKg": 65,
+    "exercise": "sometimes"
+  },
+  "subscription": {
+    "active": true,
+    "expiresAt": "2027-01-21T05:57:13.070Z"
+  },
+  "benefits": [
+    "每日能量与摄入量估算",
+    "目标日期与完整体重趋势",
+    "适合当前习惯的轻运动建议"
+  ],
+  "access": "full",
+  "locked": false,
+  "details": {
+    "bmr": 1420,
+    "maintenanceKcal": 1953,
+    "suggestedKcal": 1660,
+    "estimatedDays": 150,
+    "targetDate": "2027-05-21",
+    "curve": [
+      {
+        "date": "2026-12-22",
+        "weightKg": 70
+      },
+      {
+        "date": "2027-01-04",
+        "weightKg": 69.51
+      },
+      {
+        "date": "2027-01-16",
+        "weightKg": 69.07
+      },
+      {
+        "date": "2027-01-29",
+        "weightKg": 68.6
+      },
+      {
+        "date": "2027-02-10",
+        "weightKg": 68.18
+      },
+      {
+        "date": "2027-02-23",
+        "weightKg": 67.73
+      },
+      {
+        "date": "2027-03-07",
+        "weightKg": 67.33
+      },
+      {
+        "date": "2027-03-20",
+        "weightKg": 66.9
+      },
+      {
+        "date": "2027-04-01",
+        "weightKg": 66.51
+      },
+      {
+        "date": "2027-04-14",
+        "weightKg": 66.1
+      },
+      {
+        "date": "2027-04-26",
+        "weightKg": 65.73
+      },
+      {
+        "date": "2027-05-09",
+        "weightKg": 65.34
+      },
+      {
+        "date": "2027-05-21",
+        "weightKg": 65
+      }
+    ],
+    "projectionStatus": "projected",
+    "projectionNote": "假设每日摄入与活动水平不变，随体重逐日更新能量需求；仍采用 7700 kcal/kg 的简化换算。图中没有加入随机波动，实际变化会有个体差异。",
+    "weeklyMinutes": 60,
+    "advice": [
+      "沿用已有的运动习惯，在状态允许时加入轻柔的普拉提或活动度练习。",
+      "练习时优先关注呼吸、动作舒适度与恢复；如出现疼痛、眩晕或不适，请停止并寻求专业意见。",
+      "用规律作息、均衡饮食与日常走动支持长期习惯，无需追逐每天的体重波动。"
+    ],
+    "algorithmVersion": "mifflin-dynamic-demo-v2",
+    "modelNote": "逐日更新体重对应能量需求的简化情景估算，不是 NIH 完整模型；未模拟身体组成、代谢适应或水分变化，不能替代医疗或营养专业建议。"
+  }
+}

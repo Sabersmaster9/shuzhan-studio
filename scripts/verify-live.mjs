@@ -1,0 +1,258 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve, relative, isAbsolute } from "node:path";
+import { parseArgs } from "node:util";
+import { setTimeout as delay } from "node:timers/promises";
+
+const { values } = parseArgs({
+  options: {
+    "base-url": { type: "string" },
+    "create-demo-records": { type: "boolean", default: false },
+    out: { type: "string", default: ".local/live-check" },
+  },
+});
+if (!values["base-url"] || !values["create-demo-records"]) {
+  console.error(
+    "Usage: node scripts/verify-live.mjs --base-url https://your-deployment --create-demo-records [--out .local/live-check]\nCreates two synthetic identities, one completed assessment and two demo payment events. Requires demo payments; never resets or deletes a database.",
+  );
+  process.exit(2);
+}
+const target = new URL(values["base-url"]);
+assert.ok(
+  !target.username &&
+    !target.password &&
+    target.pathname === "/" &&
+    !target.search &&
+    !target.hash,
+  "Use a plain origin without credentials or a path",
+);
+assert.ok(
+  target.protocol === "https:" ||
+    (target.protocol === "http:" &&
+      ["localhost", "127.0.0.1"].includes(target.hostname)),
+  "HTTPS required outside localhost",
+);
+const base = target.origin;
+const privateRoot = resolve(".local");
+const out = resolve(values.out);
+const child = relative(privateRoot, out);
+assert.ok(
+  child && !child.startsWith("..") && !isAbsolute(child),
+  "Output must be a subdirectory of ignored .local/ (contains a synthetic session credential)",
+);
+await mkdir(out, { recursive: true });
+const evidence = { base, verifiedAt: new Date().toISOString(), checks: [] };
+function passed(name) {
+  evidence.checks.push(name);
+  console.log(`PASS ${name}`);
+}
+async function raw(path, { method = "GET", cookie, body, origin = base } = {}) {
+  return fetch(`${base}${path}`, {
+    method,
+    headers: {
+      ...(cookie ? { cookie } : {}),
+      ...(body === undefined
+        ? {}
+        : { "content-type": "application/json", origin }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    redirect: "error",
+    signal: AbortSignal.timeout(20000),
+  });
+}
+async function request(owner, path, method = "GET", body, status = 200) {
+  const response = await raw(path, { method, cookie: owner?.cookie, body });
+  assert.equal(
+    response.status,
+    status,
+    `${method} ${path} returned ${response.status}, expected ${status}`,
+  );
+  return { response, data: await response.json() };
+}
+async function identity() {
+  const { response, data } = await request(
+    null,
+    "/api/v1/sessions",
+    "POST",
+    {},
+    201,
+  );
+  const header = response.headers.get("set-cookie");
+  assert.match(header, /HttpOnly/i);
+  assert.match(header, /Secure/i);
+  assert.match(header, /SameSite=Lax/i);
+  return { sessionId: data.sessionId, cookie: header.split(";")[0] };
+}
+try {
+  // Only the read-only readiness probe retries cold-start 502/503/504 responses.
+  let available = false;
+  const started = Date.now();
+  while (Date.now() - started < 90000) {
+    try {
+      const response = await raw("/api/health");
+      if (response.ok) {
+        available = true;
+        break;
+      }
+      assert.ok(
+        [502, 503, 504].includes(response.status),
+        `Readiness returned ${response.status}`,
+      );
+      await response.body?.cancel();
+    } catch (error) {
+      if (error instanceof assert.AssertionError) throw error;
+    }
+    await delay(2000);
+  }
+  assert.ok(available, "Deployment did not become ready within 90 seconds");
+  passed("public health endpoint");
+  const root = await raw("/");
+  assert.equal(root.status, 200);
+  await root.body?.cancel();
+  passed("public root page");
+  const owner = await identity();
+  passed("Secure / HttpOnly / SameSite session cookie");
+  let { data: draft } = await request(
+    owner,
+    "/api/v1/assessments",
+    "POST",
+    {},
+    201,
+  );
+  const answers = [
+    ["goal", "goal", "lose"],
+    ["sex", "sex", "female"],
+    ["age", "age", 30],
+    ["height", "heightCm", 165],
+    ["weight", "weightKg", 70],
+    ["target", "targetKg", 65],
+    ["exercise", "exercise", "sometimes"],
+    ["activity", "activity", "light"],
+  ];
+  for (let i = 0; i < answers.length; i++) {
+    const [step, field, value] = answers[i];
+    ({ data: draft } = await request(
+      owner,
+      `/api/v1/assessments/${draft.id}/steps/${step}`,
+      "PUT",
+      { expectedVersion: draft.version, data: { [field]: value } },
+    ));
+    if (i === 2) {
+      const { data: restored } = await request(owner, "/api/v1/me");
+      assert.equal(restored.draft.id, draft.id);
+      assert.equal(restored.draft.answers.age, 30);
+      assert.equal(restored.draft.nextStep, "height");
+      passed("saved answers and next step restored through a fresh request");
+    }
+  }
+  await request(owner, `/api/v1/assessments/${draft.id}/submit`, "POST", {
+    expectedVersion: draft.version,
+  });
+  passed("eight-step submission");
+  const resultPath = `/api/v1/assessments/${draft.id}/result`;
+  const { response, data: preview } = await request(owner, resultPath);
+  assert.equal(preview.access, "preview");
+  assert.deepEqual(
+    Object.keys(preview).sort(),
+    [
+      "assessmentId",
+      "computedAt",
+      "summary",
+      "subscription",
+      "benefits",
+      "access",
+      "locked",
+    ].sort(),
+  );
+  assert.doesNotMatch(
+    JSON.stringify(preview),
+    /suggestedKcal|targetDate|curve|bmr|advice|details/,
+  );
+  assert.match(response.headers.get("cache-control"), /private.*no-store/);
+  await writeFile(
+    resolve(out, "preview.json"),
+    JSON.stringify(preview, null, 2),
+  );
+  passed("preview field allowlist and no-store cache policy");
+  const stranger = await identity();
+  await request(
+    stranger,
+    `/api/v1/assessments/${draft.id}`,
+    "GET",
+    undefined,
+    404,
+  );
+  await request(stranger, resultPath, "GET", undefined, 404);
+  passed("independent identity cannot read another assessment or report");
+  const event = {
+    eventId: randomUUID(),
+    assessmentId: draft.id,
+    planCode: "studio_30d",
+  };
+  const { data: payment } = await request(owner, "/pay", "POST", event);
+  assert.equal(payment.subscription.active, true);
+  const { data: replay } = await request(owner, "/pay", "POST", event);
+  assert.deepEqual(replay, payment);
+  const { data: second } = await request(owner, "/pay", "POST", {
+    ...event,
+    eventId: randomUUID(),
+  });
+  assert.equal(second.subscription.expiresAt, payment.subscription.expiresAt);
+  passed("payment replay and distinct events do not extend active access");
+  const { data: full } = await request(owner, resultPath);
+  assert.equal(full.access, "full");
+  assert.equal(full.details.algorithmVersion, "mifflin-dynamic-demo-v2");
+  assert.equal(full.details.bmr, 1420);
+  assert.equal(full.details.suggestedKcal, 1660);
+  assert.equal(full.details.estimatedDays, 150);
+  assert.equal(full.details.curve.length, 13);
+  assert.equal(full.details.curve[0].weightKg, 70);
+  assert.equal(full.details.curve.at(-1).weightKg, 65);
+  assert.ok(full.details.curve[6].weightKg < 67.5);
+  assert.equal(full.details.targetDate, full.details.curve.at(-1).date);
+  const { data: fresh } = await request(owner, resultPath);
+  assert.deepEqual(fresh, full);
+  await writeFile(resolve(out, "full.json"), JSON.stringify(full, null, 2));
+  passed("persisted v2 report: 150 days, 13 nonlinear samples, stable date");
+  const crossOrigin = await raw("/api/v1/sessions", {
+    method: "POST",
+    body: {},
+    origin: "https://other.example",
+  });
+  assert.equal(crossOrigin.status, 403);
+  await crossOrigin.body?.cancel();
+  passed("cross-origin writes rejected");
+  await writeFile(
+    resolve(out, "paid-session.json"),
+    JSON.stringify(
+      { base, ...owner, assessmentId: draft.id, payment },
+      null,
+      2,
+    ),
+    { mode: 0o600 },
+  );
+  Object.assign(evidence, {
+    status: "passed",
+    algorithmVersion: full.details.algorithmVersion,
+    estimatedDays: full.details.estimatedDays,
+    sessionId: owner.sessionId,
+    assessmentId: draft.id,
+    expiresAt: payment.subscription.expiresAt,
+  });
+} catch (error) {
+  // Assertion messages compare statuses or synthetic report values, never cookies.
+  evidence.status = "failed";
+  evidence.error = error instanceof Error ? error.message : "Unknown failure";
+  console.error(evidence.error);
+  process.exitCode = 1;
+} finally {
+  evidence.completedAt = new Date().toISOString();
+  await writeFile(
+    resolve(out, "evidence.json"),
+    JSON.stringify(evidence, null, 2),
+  );
+  console.log(
+    `Evidence saved under ${values.out}. Session credential is private; not printed.`,
+  );
+}
