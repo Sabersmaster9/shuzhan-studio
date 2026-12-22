@@ -6,6 +6,8 @@
 
 `POST /api/v1/sessions`，请求 `{}`。创建匿名用户并设置 HttpOnly Cookie，返回 `{sessionId}`；同一有效会话重复调用不会新建身份。Cookie 创建后 30 天过期。`GET /api/v1/me` 返回 sessionId、draft、latestReportId 与 subscription 摘要。
 
+`POST /api/v1/sessions/fresh-demo`，请求必须严格为 `{ "confirm": true }`，仅在 `DEMO_PAYMENTS_ENABLED=true` 开放。创建新的匿名用户和会话，以 HttpOnly Cookie 替换当前浏览器身份，返回 201 与 `{sessionId}`。不删除旧数据、不撤销旧 Cookie、不复制订阅；旧凭据仍可读取原记录。网页提供二次确认，提示切换后原身份凭据不再由当前浏览器持有。此接口不是账户迁移或注销。
+
 错误示例：
 
 ```json
@@ -50,6 +52,8 @@
 | target   | targetKg  | 数字 35–250，最终提交校验目标方向与 BMI 下限   |
 | exercise | exercise  | `rarely` / `sometimes` / `regularly` / `often` |
 | activity | activity  | `sedentary` / `light` / `moderate` / `active`  |
+
+`lose`（轻盈一点）只允许目标不高于当前体重；`gain`（更有力量）与 `maintain`（保持好状态）允许目标低于、等于或高于当前体重。枚举名称兼容历史记录，不代表必须增重或严格保持相同数值。所有向下调整的目标仍需满足目标 BMI ≥ 18.5；数值范围和精度不变。摄入与日期依据实际体重差估算，不预测力量、肌肉量或体脂。
 
 允许草稿乱序保存。每次变更必须携带最新版本；相同已保存值重放无副作用，不增加版本。旧版本的新值返回 409；客户端应载入最新答案并让用户确认。后端在 submit 阶段统一检查跨字段约束。submitted 后不可原地修改，新测评产生新记录。
 

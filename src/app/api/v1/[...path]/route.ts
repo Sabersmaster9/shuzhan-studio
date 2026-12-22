@@ -25,12 +25,30 @@ async function route(request: NextRequest, context: Context) {
     const { path } = await context.params;
     const [resource, id, action, step] = path;
     const method = request.method;
-    if (resource === "sessions" && path.length === 1 && method === "POST") {
-      z.object({})
-        .strict()
-        .parse(await body(request));
-      const current = await findSession(request);
-      if (current) return json({ sessionId: current.id });
+    const freshDemo =
+      resource === "sessions" && id === "fresh-demo" && path.length === 2;
+    if (
+      resource === "sessions" &&
+      (path.length === 1 || freshDemo) &&
+      method === "POST"
+    ) {
+      if (freshDemo) {
+        if (process.env.DEMO_PAYMENTS_ENABLED !== "true")
+          throw new ApiError(
+            403,
+            "DEMO_DISABLED",
+            "当前环境未开放演示身份切换。",
+          );
+        z.object({ confirm: z.literal(true) })
+          .strict()
+          .parse(await body(request));
+      } else {
+        z.object({})
+          .strict()
+          .parse(await body(request));
+        const current = await findSession(request);
+        if (current) return json({ sessionId: current.id });
+      }
       const { session, token } = await createSession();
       const response = json({ sessionId: session.id }, 201);
       response.cookies.set(COOKIE, token, {

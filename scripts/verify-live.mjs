@@ -14,7 +14,7 @@ const { values } = parseArgs({
 });
 if (!values["base-url"] || !values["create-demo-records"]) {
   console.error(
-    "Usage: node scripts/verify-live.mjs --base-url https://your-deployment --create-demo-records [--out .local/live-check]\nCreates two synthetic identities, one completed assessment and two demo payment events. Requires demo payments; never resets or deletes a database.",
+    "Usage: node scripts/verify-live.mjs --base-url https://your-deployment --create-demo-records [--out .local/live-check]\nCreates three synthetic identities, three completed assessments and two demo payment events. Requires demo payments; never resets or deletes a database.",
   );
   process.exit(2);
 }
@@ -215,6 +215,98 @@ try {
   assert.deepEqual(fresh, full);
   await writeFile(resolve(out, "full.json"), JSON.stringify(full, null, 2));
   passed("persisted v2 report: 150 days, 13 nonlinear samples, stable date");
+  async function scenario(client, goal, targetKg) {
+    let { data: a } = await request(
+      client,
+      "/api/v1/assessments",
+      "POST",
+      {},
+      201,
+    );
+    for (const [step, field, originalValue] of answers) {
+      const value =
+        field === "goal"
+          ? goal
+          : field === "targetKg"
+            ? targetKg
+            : originalValue;
+      ({ data: a } = await request(
+        client,
+        `/api/v1/assessments/${a.id}/steps/${step}`,
+        "PUT",
+        { expectedVersion: a.version, data: { [field]: value } },
+      ));
+    }
+    return a;
+  }
+  const stronger = await scenario(owner, "gain", 65);
+  await request(owner, `/api/v1/assessments/${stronger.id}/submit`, "POST", {
+    expectedVersion: stronger.version,
+  });
+  const { data: strongerReport } = await request(
+    owner,
+    `/api/v1/assessments/${stronger.id}/result`,
+  );
+  assert.equal(strongerReport.access, "full");
+  assert.equal(strongerReport.details.suggestedKcal, 1660);
+  assert.equal(strongerReport.summary.goal, "gain");
+  passed(
+    "strength goal accepts lower weight; an active subscription covers a new report",
+  );
+  let adjusted = await scenario(stranger, "lose", 75);
+  await request(
+    stranger,
+    `/api/v1/assessments/${adjusted.id}/submit`,
+    "POST",
+    { expectedVersion: adjusted.version },
+    422,
+  );
+  ({ data: adjusted } = await request(
+    stranger,
+    `/api/v1/assessments/${adjusted.id}/steps/goal`,
+    "PUT",
+    { expectedVersion: adjusted.version, data: { goal: "maintain" } },
+  ));
+  ({ data: adjusted } = await request(
+    stranger,
+    `/api/v1/assessments/${adjusted.id}/steps/target`,
+    "PUT",
+    { expectedVersion: adjusted.version, data: { targetKg: 65 } },
+  ));
+  await request(stranger, `/api/v1/assessments/${adjusted.id}/submit`, "POST", {
+    expectedVersion: adjusted.version,
+  });
+  const { data: adjustedReport } = await request(
+    stranger,
+    `/api/v1/assessments/${adjusted.id}/result`,
+  );
+  assert.equal(adjustedReport.access, "preview");
+  assert.equal(adjustedReport.summary.goal, "maintain");
+  assert.equal(adjustedReport.summary.targetKg, 65);
+  passed(
+    "lose rejects higher weight; maintain accepts lower weight without granting paid fields",
+  );
+  await request(owner, "/api/v1/sessions/fresh-demo", "POST", {}, 422);
+  const { response: resetResponse, data: reset } = await request(
+    owner,
+    "/api/v1/sessions/fresh-demo",
+    "POST",
+    { confirm: true },
+    201,
+  );
+  const resetOwner = {
+    sessionId: reset.sessionId,
+    cookie: resetResponse.headers.get("set-cookie").split(";")[0],
+  };
+  const { data: resetMe } = await request(resetOwner, "/api/v1/me");
+  assert.equal(resetMe.subscription.active, false);
+  assert.equal(resetMe.draft, null);
+  assert.equal(resetMe.latestReportId, null);
+  await request(resetOwner, resultPath, "GET", undefined, 404);
+  assert.equal((await request(owner, resultPath)).data.access, "full");
+  passed(
+    "confirmed fresh identity is unpaid and isolated; original paid record stays intact",
+  );
   const crossOrigin = await raw("/api/v1/sessions", {
     method: "POST",
     body: {},

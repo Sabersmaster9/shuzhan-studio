@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "../../src/server/db";
-import { steps, type AssessmentDTO } from "../../src/domain/assessment";
+import {
+  steps,
+  type AssessmentDTO,
+  type Answers,
+} from "../../src/domain/assessment";
 import { standard } from "../fixtures";
 
 const base = process.env.TEST_BASE_URL ?? "http://localhost:3101";
@@ -57,7 +61,7 @@ async function draft(c: Client): Promise<AssessmentDTO> {
   expect(response.status).toBe(201);
   return response.json();
 }
-async function filled(c: Client) {
+async function filled(c: Client, answers: Answers = standard) {
   let a = await draft(c);
   for (const step of steps) {
     const response = await c.request(
@@ -65,7 +69,7 @@ async function filled(c: Client) {
       "PUT",
       {
         expectedVersion: a.version,
-        data: { [step.field]: standard[step.field] },
+        data: { [step.field]: answers[step.field] },
       },
     );
     expect(response.status).toBe(200);
@@ -91,6 +95,54 @@ const payBody = (assessmentId: string, eventId = randomUUID()) => ({
 });
 
 describe("HTTP persistence against real PostgreSQL", () => {
+  it.each(["gain", "maintain"] as const)(
+    "persists and submits %s with a lower target",
+    async (goal) => {
+      const c = await client();
+      const a = await filled(c, { ...standard, goal, targetKg: 65 });
+      const submit = await c.request(
+        `/api/v1/assessments/${a.id}/submit`,
+        "POST",
+        { expectedVersion: a.version },
+      );
+      expect(submit.status).toBe(200);
+      const stored = await db.assessmentResult.findUniqueOrThrow({
+        where: { assessmentId: a.id },
+      });
+      expect(stored.inputSnapshot).toMatchObject({
+        goal,
+        weightKg: 70,
+        targetKg: 65,
+      });
+      expect(stored.report).toMatchObject({
+        suggestedKcal: 1660,
+        estimatedDays: 150,
+      });
+    },
+  );
+  it("rejects a higher lose target and a lower-than-supported BMI target on the server", async () => {
+    const c = await client();
+    let a = await filled(c, { ...standard, targetKg: 75 });
+    for (const targetKg of [75, 45]) {
+      if (targetKg !== 75)
+        a = await (
+          await c.request(`/api/v1/assessments/${a.id}/steps/target`, "PUT", {
+            expectedVersion: a.version,
+            data: { targetKg },
+          })
+        ).json();
+      expect(
+        (
+          await c.request(`/api/v1/assessments/${a.id}/submit`, "POST", {
+            expectedVersion: a.version,
+          })
+        ).status,
+      ).toBe(422);
+      expect(
+        await db.assessmentResult.count({ where: { assessmentId: a.id } }),
+      ).toBe(0);
+    }
+  });
   it("restores out-of-order answers, preserves other fields, and treats repeats as no-ops", async () => {
     const c = await client(),
       a = await draft(c);
@@ -297,6 +349,69 @@ describe("HTTP persistence against real PostgreSQL", () => {
   });
 });
 describe("session, entitlement and atomic demo payment", () => {
+  it("switches to a clean demo identity only after confirmation; preserves and isolates the old paid record", async () => {
+    const original = await client();
+    const a = await submitted(original);
+    await original.request("/pay", "POST", payBody(a.id));
+    for (const input of [
+      {},
+      { confirm: false },
+      { confirm: true, userId: original.userId },
+    ]) {
+      const rejected = await original.request(
+        "/api/v1/sessions/fresh-demo",
+        "POST",
+        input,
+      );
+      expect(rejected.status).toBe(422);
+      expect(rejected.headers.get("set-cookie")).toBeNull();
+    }
+    const blocked = await fetch(`${base}/api/v1/sessions/fresh-demo`, {
+      method: "POST",
+      headers: {
+        cookie: original.cookie,
+        "content-type": "application/json",
+        origin: "https://elsewhere.example",
+      },
+      body: JSON.stringify({ confirm: true }),
+    });
+    expect(blocked.status).toBe(403);
+    const freshResponse = await original.request(
+      "/api/v1/sessions/fresh-demo",
+      "POST",
+      { confirm: true },
+    );
+    expect(freshResponse.status).toBe(201);
+    const fresh = await freshResponse.json();
+    const cookie = freshResponse.headers.get("set-cookie")!.split(";")[0];
+    const stored = await db.session.findUniqueOrThrow({
+      where: { id: fresh.sessionId },
+    });
+    users.push(stored.userId);
+    expect(stored.userId).not.toBe(original.userId);
+    const freshMe = await (
+      await fetch(`${base}/api/v1/me`, { headers: { cookie } })
+    ).json();
+    expect(freshMe).toMatchObject({
+      draft: null,
+      latestReportId: null,
+      subscription: { active: false },
+    });
+    expect(
+      (
+        await fetch(`${base}/api/v1/assessments/${a.id}/result`, {
+          headers: { cookie },
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await (
+          await original.request(`/api/v1/assessments/${a.id}/result`)
+        ).json()
+      ).access,
+    ).toBe("full");
+  });
   it("returns no paid fields anywhere before payment; unlocks after payment; replay is stable", async () => {
     const c = await client(),
       a = await submitted(c);
@@ -353,6 +468,13 @@ describe("session, entitlement and atomic demo payment", () => {
         .subscription.expiresAt,
     ).toBe(outcome.subscription.expiresAt);
     const otherAssessment = await submitted(c);
+    expect(
+      (
+        await (
+          await c.request(`/api/v1/assessments/${otherAssessment.id}/result`)
+        ).json()
+      ).access,
+    ).toBe("full");
     expect(
       (
         await c.request("/pay", "POST", {

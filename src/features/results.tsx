@@ -18,6 +18,7 @@ import { benefits, PLAN, type ReportDTO } from "@/domain/report";
 import type { HealthReport } from "@/domain/health";
 import { api } from "./api";
 import { useSessionResource } from "./session-context";
+import { DemoIdentitySwitch } from "./demo-identity";
 import { StepIllustration } from "./step-illustration";
 import { KnowledgeCards } from "./wellness-content";
 import {
@@ -106,6 +107,12 @@ export function Results({ id }: { id: string }) {
               {data.access === "full" ? "完整报告已解锁" : "免费健康摘要"}
             </span>
           </div>
+          {data.access === "full" && (
+            <p className="membership-note" role="status">
+              当前浏览器的 30
+              天模拟权益仍有效，有效期内的新报告会直接解锁，无需再次模拟支付。想查看付费界面，可在页面底部使用全新演示身份。
+            </p>
+          )}
           <div className="report-grid">
             <section className="card bmi-card">
               <span className="card-kicker">BODY MASS INDEX</span>
@@ -313,6 +320,7 @@ export function Results({ id }: { id: string }) {
             </button>
           </div>
           <ErrorNotice error={restartError} />
+          <DemoIdentitySwitch />
         </div>
       )}
     </Shell>

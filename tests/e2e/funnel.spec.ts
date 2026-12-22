@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { steps } from "../../src/domain/assessment";
+import { standard } from "../fixtures";
 
 test("complete funnel survives interruption and unlocks after a demo payment", async ({
   page,
@@ -73,7 +75,116 @@ test("complete funnel survives interruption and unlocks after a demo payment", a
     path: `test-results/full-report-${test.info().project.name}.png`,
     fullPage: true,
   });
+  // The subscription covers a later assessment; the UI explains the direct unlock.
+  let next = await (
+    await context.request.post("/api/v1/assessments", { data: {} })
+  ).json();
+  for (const step of steps) {
+    const saved = await context.request.put(
+      `/api/v1/assessments/${next.id}/steps/${step.key}`,
+      {
+        data: {
+          expectedVersion: next.version,
+          data: { [step.field]: standard[step.field] },
+        },
+      },
+    );
+    expect(saved.status()).toBe(200);
+    next = await saved.json();
+  }
+  expect(
+    (
+      await context.request.post(`/api/v1/assessments/${next.id}/submit`, {
+        data: { expectedVersion: next.version },
+      })
+    ).status(),
+  ).toBe(200);
+  await resumed.goto(`/results/${next.id}`);
+  await expect(
+    resumed.getByText(/当前浏览器的 30 天模拟权益仍有效/),
+  ).toBeVisible();
+  await resumed
+    .getByRole("button", { name: "用全新演示身份体验免费到解锁流程" })
+    .click();
+  await resumed.getByRole("button", { name: "取消", exact: true }).click();
+  expect(
+    (await (await context.request.get("/api/v1/me")).json()).subscription
+      .active,
+  ).toBe(true);
+  await resumed
+    .getByRole("button", { name: "用全新演示身份体验免费到解锁流程" })
+    .click();
+  await resumed.getByRole("button", { name: "确认，使用全新演示身份" }).click();
+  await expect(resumed).toHaveURL(/quiz\/goal$/);
+  await expect(resumed.getByRole("radio").first()).toBeVisible();
+  const clean = await (await context.request.get("/api/v1/me")).json();
+  expect(clean.subscription.active).toBe(false);
+  expect(clean.latestReportId).toBeNull();
+  expect(clean.draft.answers).toEqual({});
+  expect(
+    (
+      await context.request.get(`/api/v1/assessments/${next.id}/result`)
+    ).status(),
+  ).toBe(404);
 });
+
+for (const [goalLabel, feedback] of [
+  ["更有力量", "力量不等于体重增加"],
+  ["保持好状态", "状态和习惯同样重要"],
+]) {
+  test(`${goalLabel} accepts a lower target, gives relevant feedback, and updates the character`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "找到我的舒展节奏" }).click();
+    await page.getByRole("radio", { name: new RegExp(goalLabel) }).click();
+    await expect(page.getByRole("status")).toContainText(feedback);
+    const art = page.locator(".step-illustration");
+    await expect(art).toHaveAttribute("data-scene", "goal");
+    await page.getByRole("button", { name: "保存并继续" }).click();
+    await page.getByRole("radio", { name: /男性参数/ }).click();
+    await expect(art).toHaveAttribute("data-character", "male");
+    const maleDrawing = await art.innerHTML();
+    await page.getByRole("radio", { name: /女性参数/ }).click();
+    await expect(art).toHaveAttribute("data-character", "female");
+    expect(await art.innerHTML()).not.toBe(maleDrawing);
+    await page.getByRole("button", { name: "保存并继续" }).click();
+    for (const [scene, value] of [
+      ["age", "30"],
+      ["height", "165"],
+      ["weight", "70"],
+      ["target", "65"],
+    ]) {
+      await expect(art).toHaveAttribute("data-scene", scene);
+      await expect(art).toHaveAttribute("data-character", "female");
+      await page.getByRole("spinbutton").fill(value);
+      await expect(page.getByRole("status")).not.toBeEmpty();
+      if (scene === "target") {
+        await expect(page.getByRole("status")).toContainText("可以继续");
+        await page.screenshot({
+          path: `test-results/${goalLabel}-target-${test.info().project.name}.png`,
+          fullPage: true,
+        });
+      }
+      await page.getByRole("button", { name: "保存并继续" }).click();
+    }
+    await expect(page).toHaveURL(/quiz\/exercise$/);
+    await page.getByRole("radio", { name: /偶尔动一动/ }).click();
+    await page.getByRole("button", { name: "保存并继续" }).click();
+    await page.getByRole("radio", { name: /轻度活动/ }).click();
+    await page.getByRole("button", { name: "检查我的答案" }).click();
+    await page.getByRole("button", { name: "生成我的免费报告" }).click();
+    await expect(page.getByText("免费健康摘要", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "查看完整报告方案" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  });
+}
 
 test("a slow initial read uses neutral loading copy and saves do not trigger another progress read", async ({
   page,

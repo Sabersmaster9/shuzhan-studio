@@ -9,6 +9,7 @@ import {
 import { assessHealth, bmiCategory } from "../../src/domain/health";
 import { hasAccess, publicReport } from "../../src/domain/report";
 import { standard } from "../fixtures";
+import { answerFeedback } from "../../src/domain/feedback";
 
 const now = new Date("2026-12-21T15:00:00Z");
 describe("deterministic health estimates", () => {
@@ -138,6 +139,34 @@ describe("deterministic health estimates", () => {
     expect(() => assessHealth(standard, new Date("bad"))).toThrow());
 });
 describe("validation is strict at model and step boundaries", () => {
+  it.each(["gain", "maintain"] as const)(
+    "allows %s with a lower target and calculates a deficit",
+    (goal) => {
+      const answers = answerSchema.parse({ ...standard, goal, targetKg: 65 });
+      const result = assessHealth(answers, now);
+      expect(result.suggestedKcal).toBe(1660);
+      expect(result.suggestedKcal).toBeLessThan(result.maintenanceKcal);
+      expect(result.curve.at(-1)?.weightKg).toBe(65);
+      expect(result.estimatedDays).toBe(150);
+      expect(answerFeedback("target", 65, answers)).toContain("可以继续");
+    },
+  );
+  it.each(["gain", "maintain"] as const)(
+    "allows %s with a higher target and calculates a surplus",
+    (goal) => {
+      const answers = answerSchema.parse({ ...standard, goal, targetKg: 75 });
+      const result = assessHealth(answers, now);
+      expect(result.suggestedKcal).toBeGreaterThan(result.maintenanceKcal);
+      expect(result.curve.at(-1)?.weightKg).toBe(75);
+    },
+  );
+  it("keeps feedback from promising continuation for an unsupported BMI target", () => {
+    expect(
+      answerFeedback("target", 45, { ...standard, goal: "gain" }),
+    ).toContain("BMI 下限");
+    expect(answerFeedback("age", "30", standard)).toBeNull();
+    expect(answerFeedback("target", 75, standard)).toContain("不能高于");
+  });
   for (const [field, invalid] of Object.entries({
     age: [17, 81, 22.5, null, "30", true, {}, Infinity, NaN],
     heightCm: [0, -1, 119.9, 230.1, 165.55, "165", null, NaN],
@@ -175,8 +204,6 @@ describe("validation is strict at model and step boundaries", () => {
   });
   it.each([
     { goal: "lose", targetKg: 75 },
-    { goal: "gain", targetKg: 60 },
-    { goal: "maintain", targetKg: 65 },
     { targetKg: 45 },
     { sex: "admin" },
     { activity: "unknown" },

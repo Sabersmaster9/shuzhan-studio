@@ -1,61 +1,62 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1300" height="770" viewBox="0 0 1300 770" role="img" aria-label="Shuzhan Studio database: six tables and ownership relationships">
-<rect width="1300" height="770" fill="#fafbf8"/>
-<text x="45" y="36" font-family="Arial,sans-serif" font-size="24" fill="#34452f">SHUZHAN STUDIO / PostgreSQL schema</text>
+<rect width="1300" height="770" fill="#ffffff"/>
+<text x="45" y="36" font-family="Arial,sans-serif" font-size="24" fill="#222222">SHUZHAN STUDIO   PostgreSQL schema</text>
 <polyline points="200,95 200,70 1085,70 1085,95" fill="none" stroke="#8e9c82" stroke-width="2"/>
 <polyline points="1080,87 1085,95 1090,87" fill="none" stroke="#8e9c82" stroke-width="2"/>
-<text x="600" y="61" font-family="Arial,sans-serif" font-size="15" fill="#5f7053">1 : 0..1 subscription</text>
+<text x="600" y="63" font-family="Arial,sans-serif" font-size="17" fill="#526449">1 : 0..1 subscription</text>
 <polyline points="355,200 490,200" fill="none" stroke="#8e9c82" stroke-width="2"/>
 <polyline points="482,195 490,200 482,205" fill="none" stroke="#8e9c82" stroke-width="2"/>
-<text x="390" y="192" font-family="Arial,sans-serif" font-size="15" fill="#5f7053">1 : N</text>
+<text x="390" y="194" font-family="Arial,sans-serif" font-size="17" fill="#526449">1 : 0..N</text>
 <polyline points="200,315 200,410" fill="none" stroke="#8e9c82" stroke-width="2"/>
 <polyline points="195,402 200,410 205,402" fill="none" stroke="#8e9c82" stroke-width="2"/>
-<text x="218" y="365" font-family="Arial,sans-serif" font-size="15" fill="#5f7053">1 : N</text>
+<text x="218" y="367" font-family="Arial,sans-serif" font-size="17" fill="#526449">1 : 0..N</text>
 <polyline points="355,285 420,285 420,362 1090,362 1090,410" fill="none" stroke="#8e9c82" stroke-width="2"/>
 <polyline points="1085,402 1090,410 1095,402" fill="none" stroke="#8e9c82" stroke-width="2"/>
-<text x="650" y="352" font-family="Arial,sans-serif" font-size="15" fill="#5f7053">1 : N payment events</text>
+<text x="650" y="354" font-family="Arial,sans-serif" font-size="17" fill="#526449">1 : 0..N payment events</text>
 <polyline points="355,545 490,545" fill="none" stroke="#8e9c82" stroke-width="2"/>
 <polyline points="482,540 490,545 482,550" fill="none" stroke="#8e9c82" stroke-width="2"/>
-<text x="375" y="537" font-family="Arial,sans-serif" font-size="15" fill="#5f7053">1 : 0..1</text>
+<text x="375" y="539" font-family="Arial,sans-serif" font-size="17" fill="#526449">1 : 0..1</text>
 <polyline points="200,680 200,715 1090,715 1090,680" fill="none" stroke="#8e9c82" stroke-width="2"/>
 <polyline points="1085,688 1090,680 1095,688" fill="none" stroke="#8e9c82" stroke-width="2"/>
-<text x="570" y="743" font-family="Arial,sans-serif" font-size="15" fill="#5f7053">1 : N payment references</text>
+<text x="570" y="745" font-family="Arial,sans-serif" font-size="17" fill="#526449">1 : 0..N payment references</text>
 <rect x="45" y="95" width="310" height="220" rx="10" fill="white" stroke="#c8d0bf" stroke-width="2"/><rect x="46" y="96" width="308" height="43" rx="9" fill="#e9efdf"/>
-<text x="62" y="125" font-family="Arial,sans-serif" font-size="20" fill="#34452f">users</text>
-<text x="62" y="168" font-family="Arial,sans-serif" font-size="16" fill="#506047">PK id : UUID</text>
-<text x="62" y="193" font-family="Arial,sans-serif" font-size="16" fill="#506047">createdAt : timestamptz</text>
+<text x="62" y="125" font-family="Arial,sans-serif" font-size="20" fill="#222222">users</text>
+<text x="62" y="170" font-family="Arial,sans-serif" font-size="18" fill="#222222">PK id : UUID</text>
+<text x="62" y="195" font-family="Arial,sans-serif" font-size="18" fill="#222222">createdAt : timestamptz</text>
 <rect x="490" y="95" width="310" height="220" rx="10" fill="white" stroke="#c8d0bf" stroke-width="2"/><rect x="491" y="96" width="308" height="43" rx="9" fill="#e9efdf"/>
-<text x="507" y="125" font-family="Arial,sans-serif" font-size="20" fill="#34452f">sessions</text>
-<text x="507" y="168" font-family="Arial,sans-serif" font-size="16" fill="#506047">PK id : UUID</text>
-<text x="507" y="193" font-family="Arial,sans-serif" font-size="16" fill="#506047">FK userId -&gt; users.id</text>
-<text x="507" y="218" font-family="Arial,sans-serif" font-size="16" fill="#506047">UK tokenHash : varchar(64)</text>
-<text x="507" y="243" font-family="Arial,sans-serif" font-size="16" fill="#506047">expiresAt / revokedAt</text>
+<text x="507" y="125" font-family="Arial,sans-serif" font-size="20" fill="#222222">sessions</text>
+<text x="507" y="170" font-family="Arial,sans-serif" font-size="18" fill="#222222">PK id : UUID</text>
+<text x="507" y="195" font-family="Arial,sans-serif" font-size="18" fill="#222222">FK userId → users.id</text>
+<text x="507" y="220" font-family="Arial,sans-serif" font-size="18" fill="#222222">UK tokenHash : varchar(64)</text>
+<text x="507" y="245" font-family="Arial,sans-serif" font-size="18" fill="#222222">expiresAt / revokedAt</text>
 <rect x="935" y="95" width="310" height="220" rx="10" fill="white" stroke="#c8d0bf" stroke-width="2"/><rect x="936" y="96" width="308" height="43" rx="9" fill="#e9efdf"/>
-<text x="952" y="125" font-family="Arial,sans-serif" font-size="20" fill="#34452f">subscriptions</text>
-<text x="952" y="168" font-family="Arial,sans-serif" font-size="16" fill="#506047">PK id : UUID</text>
-<text x="952" y="193" font-family="Arial,sans-serif" font-size="16" fill="#506047">FK UK userId -&gt; users.id</text>
-<text x="952" y="218" font-family="Arial,sans-serif" font-size="16" fill="#506047">status / planCode</text>
-<text x="952" y="243" font-family="Arial,sans-serif" font-size="16" fill="#506047">currentPeriodStart / End</text>
+<text x="952" y="125" font-family="Arial,sans-serif" font-size="20" fill="#222222">subscriptions</text>
+<text x="952" y="170" font-family="Arial,sans-serif" font-size="18" fill="#222222">PK id : UUID</text>
+<text x="952" y="195" font-family="Arial,sans-serif" font-size="18" fill="#222222">FK UK userId → users.id</text>
+<text x="952" y="220" font-family="Arial,sans-serif" font-size="18" fill="#222222">status / planCode</text>
+<text x="952" y="245" font-family="Arial,sans-serif" font-size="18" fill="#222222">currentPeriodStart / End</text>
 <rect x="45" y="410" width="310" height="270" rx="10" fill="white" stroke="#c8d0bf" stroke-width="2"/><rect x="46" y="411" width="308" height="43" rx="9" fill="#e9efdf"/>
-<text x="62" y="440" font-family="Arial,sans-serif" font-size="20" fill="#34452f">assessments</text>
-<text x="62" y="483" font-family="Arial,sans-serif" font-size="16" fill="#506047">PK id / FK userId</text>
-<text x="62" y="508" font-family="Arial,sans-serif" font-size="16" fill="#506047">status : draft | submitted</text>
-<text x="62" y="533" font-family="Arial,sans-serif" font-size="16" fill="#506047">version / schemaVersion</text>
-<text x="62" y="558" font-family="Arial,sans-serif" font-size="16" fill="#506047">goal / sex / age / exercise</text>
-<text x="62" y="583" font-family="Arial,sans-serif" font-size="16" fill="#506047">heightCm / weightKg / targetKg</text>
-<text x="62" y="608" font-family="Arial,sans-serif" font-size="16" fill="#506047">activity / submittedAt</text>
-<text x="62" y="633" font-family="Arial,sans-serif" font-size="16" fill="#506047">unique draft per user</text>
+<text x="62" y="440" font-family="Arial,sans-serif" font-size="20" fill="#222222">assessments</text>
+<text x="62" y="485" font-family="Arial,sans-serif" font-size="18" fill="#222222">PK id / FK userId</text>
+<text x="62" y="510" font-family="Arial,sans-serif" font-size="18" fill="#222222">status : draft | submitted</text>
+<text x="62" y="535" font-family="Arial,sans-serif" font-size="18" fill="#222222">version / schemaVersion</text>
+<text x="62" y="560" font-family="Arial,sans-serif" font-size="18" fill="#222222">goal / sex / age / exercise</text>
+<text x="62" y="585" font-family="Arial,sans-serif" font-size="18" fill="#222222">heightCm / weightKg / targetKg</text>
+<text x="62" y="610" font-family="Arial,sans-serif" font-size="18" fill="#222222">activity / submittedAt</text>
+<text x="62" y="635" font-family="Arial,sans-serif" font-size="18" fill="#222222">unique draft per user</text>
 <rect x="490" y="410" width="310" height="270" rx="10" fill="white" stroke="#c8d0bf" stroke-width="2"/><rect x="491" y="411" width="308" height="43" rx="9" fill="#e9efdf"/>
-<text x="507" y="440" font-family="Arial,sans-serif" font-size="20" fill="#34452f">assessment_results</text>
-<text x="507" y="483" font-family="Arial,sans-serif" font-size="16" fill="#506047">PK id / FK UK assessmentId</text>
-<text x="507" y="508" font-family="Arial,sans-serif" font-size="16" fill="#506047">inputVersion / algorithmVersion</text>
-<text x="507" y="533" font-family="Arial,sans-serif" font-size="16" fill="#506047">inputSnapshot : JSONB</text>
-<text x="507" y="558" font-family="Arial,sans-serif" font-size="16" fill="#506047">report : JSONB</text>
-<text x="507" y="583" font-family="Arial,sans-serif" font-size="16" fill="#506047">computedAt : timestamptz</text>
+<text x="507" y="440" font-family="Arial,sans-serif" font-size="20" fill="#222222">assessment_results</text>
+<text x="507" y="485" font-family="Arial,sans-serif" font-size="18" fill="#222222">PK id / FK UK assessmentId</text>
+<text x="507" y="510" font-family="Arial,sans-serif" font-size="18" fill="#222222">inputVersion / algorithmVersion</text>
+<text x="507" y="535" font-family="Arial,sans-serif" font-size="18" fill="#222222">inputSnapshot : JSONB</text>
+<text x="507" y="560" font-family="Arial,sans-serif" font-size="18" fill="#222222">report : JSONB</text>
+<text x="507" y="585" font-family="Arial,sans-serif" font-size="18" fill="#222222">computedAt : timestamptz</text>
 <rect x="935" y="410" width="310" height="270" rx="10" fill="white" stroke="#c8d0bf" stroke-width="2"/><rect x="936" y="411" width="308" height="43" rx="9" fill="#e9efdf"/>
-<text x="952" y="440" font-family="Arial,sans-serif" font-size="20" fill="#34452f">payment_events</text>
-<text x="952" y="483" font-family="Arial,sans-serif" font-size="16" fill="#506047">PK id / UK eventId</text>
-<text x="952" y="508" font-family="Arial,sans-serif" font-size="16" fill="#506047">FK userId / FK assessmentId</text>
-<text x="952" y="533" font-family="Arial,sans-serif" font-size="16" fill="#506047">planCode / requestFingerprint</text>
-<text x="952" y="558" font-family="Arial,sans-serif" font-size="16" fill="#506047">outcome : JSONB</text>
-<text x="952" y="583" font-family="Arial,sans-serif" font-size="16" fill="#506047">createdAt : timestamptz</text>
+<text x="952" y="440" font-family="Arial,sans-serif" font-size="20" fill="#222222">payment_events</text>
+<text x="952" y="485" font-family="Arial,sans-serif" font-size="18" fill="#222222">PK id / UK eventId</text>
+<text x="952" y="510" font-family="Arial,sans-serif" font-size="18" fill="#222222">FK userId / FK assessmentId</text>
+<text x="952" y="535" font-family="Arial,sans-serif" font-size="18" fill="#222222">planCode / requestFingerprint</text>
+<text x="952" y="560" font-family="Arial,sans-serif" font-size="18" fill="#222222">outcome : JSONB</text>
+<text x="952" y="585" font-family="Arial,sans-serif" font-size="18" fill="#222222">createdAt : timestamptz</text>
+<text x="45" y="763" font-family="Arial,sans-serif" font-size="17" fill="#526449">PK primary key   FK foreign key   UK unique   Parent → Child   0..N zero or many</text>
 </svg>

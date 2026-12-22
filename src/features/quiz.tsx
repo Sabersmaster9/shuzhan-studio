@@ -2,7 +2,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, CheckCheck, PencilLine } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  CheckCheck,
+  PencilLine,
+  MessageCircle,
+} from "lucide-react";
 import {
   steps,
   fields,
@@ -12,6 +18,7 @@ import {
   type StepDefinition,
 } from "@/domain/assessment";
 import { api, RequestError } from "./api";
+import { stepFeedback } from "@/domain/feedback";
 import { useSessionResource } from "./session-context";
 import { StepIllustration } from "./step-illustration";
 import {
@@ -101,6 +108,11 @@ function QuizForm({
     : value.trim() === ""
       ? undefined
       : Number(value);
+  const feedback = stepFeedback(step, parsedValue, assessment.answers);
+  const character =
+    step.key === "sex" && (value === "male" || value === "female")
+      ? value
+      : assessment.answers.sex;
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setValidation("");
@@ -178,7 +190,12 @@ function QuizForm({
         ))}
       </div>
       <form className="quiz-form" onSubmit={save} noValidate>
-        <StepIllustration scene={step.key} />
+        <StepIllustration
+          scene={step.key}
+          sex={character}
+          answered={!!feedback}
+          value={parsedValue}
+        />
         <Eyebrow>{step.eyebrow}</Eyebrow>
         <h1>{step.title}</h1>
         <p className="lead">{step.description}</p>
@@ -253,6 +270,19 @@ function QuizForm({
               )}
           </div>
         )}
+        <div
+          className="answer-feedback"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {feedback && (
+            <p>
+              <MessageCircle size={16} aria-hidden="true" />
+              <span>{feedback}</span>
+            </p>
+          )}
+        </div>
         {validation && (
           <p className="validation" role="alert">
             {validation}
@@ -340,7 +370,7 @@ export function Review() {
       ) : (
         <div className="review-wrap">
           <BackLink href="/quiz/activity">返回测评</BackLink>
-          <StepIllustration scene="review" />
+          <StepIllustration scene="review" sex={data.draft.answers.sex} />
           <Eyebrow>ONE MOMENT FOR YOURSELF</Eyebrow>
           <h1>
             来，认识一下<span className="text-accent">此刻的你。</span>

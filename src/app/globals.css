@@ -1960,3 +1960,50 @@ h3 {
     transition: none !important;
   }
 }
+
+.answer-feedback {
+  min-height: 58px;
+  margin-top: 18px;
+  color: var(--forest, #344a30);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.answer-feedback p {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+}
+.answer-feedback svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+.membership-note {
+  font-size: 14px;
+  line-height: 1.75;
+  padding: 14px 0;
+  color: #526449;
+  max-width: 850px;
+}
+.demo-section {
+  padding-bottom: 56px;
+}
+.demo-identity {
+  padding-top: 16px;
+  max-width: 720px;
+}
+.demo-identity p {
+  font-size: 14px;
+  line-height: 1.75;
+  margin: 0 0 14px;
+}
+.demo-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.demo-actions .button {
+  font-size: 14px;
+  min-height: 48px;
+}

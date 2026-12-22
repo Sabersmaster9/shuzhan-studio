@@ -34,10 +34,6 @@ export const answerSchema = z
       ctx.addIssue({ code: "custom", path: ["targetKg"], message });
     if (a.goal === "lose" && a.targetKg > a.weightKg)
       issue("减重目标应不高于当前体重。");
-    if (a.goal === "gain" && a.targetKg < a.weightKg)
-      issue("增重目标应不低于当前体重。");
-    if (a.goal === "maintain" && a.targetKg !== a.weightKg)
-      issue("维持目标应与当前体重相同。");
     if (
       a.targetKg < a.weightKg &&
       a.targetKg / (a.heightCm / 100) ** 2 < 18.5
@@ -93,13 +89,13 @@ export const steps: StepDefinition[] = [
       {
         value: "maintain",
         label: "保持好状态",
-        description: "维持体重，提升身体的活力",
+        description: "关注日常状态，也可以温和调整体重",
         icon: "sun",
       },
       {
         value: "gain",
         label: "更有力量",
-        description: "循序增加体重，建立力量基础",
+        description: "建立力量与运动习惯，不必以增重为目标",
         icon: "spark",
       },
     ],
@@ -164,7 +160,8 @@ export const steps: StepDefinition[] = [
     field: "targetKg",
     eyebrow: "给改变一个方向",
     title: "你期待的目标体重是？",
-    description: "设定温和、可持续的目标。维持状态时，请填写当前体重。",
+    description:
+      "填写你希望达到的体重，也可以与当前相同。力量和状态的改善不只体现在体重上。",
     unit: "kg",
     placeholder: "例如 60",
     min: 35,

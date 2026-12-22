@@ -13,6 +13,7 @@ import {
 import type { AssessmentDTO } from "@/domain/assessment";
 import { api, RequestError } from "./api";
 import { useSessionResource } from "./session-context";
+import { DemoIdentitySwitch } from "./demo-identity";
 import {
   Shell,
   Eyebrow,
@@ -99,6 +100,12 @@ export function Home() {
             <ArrowRight size={19} />
           </Button>
           <TrustNote />
+          {me?.subscription.active && (
+            <p className="membership-note">
+              当前浏览器已有有效的 30
+              天模拟权益，新报告会直接解锁，无需再次模拟支付。
+            </p>
+          )}
           {me?.latestReportId && (
             <Link
               className="previous-report"
@@ -193,6 +200,12 @@ export function Home() {
             </article>
           ))}
         </div>
+      </section>
+      <section className="wrap demo-section">
+        <p className="small muted">
+          评审与体验入口：模拟权益会随当前浏览器身份保留。
+        </p>
+        <DemoIdentitySwitch />
       </section>
     </Shell>
   );
