@@ -20,13 +20,16 @@ describe("deterministic health estimates", () => {
       bmr: 1420,
       maintenanceKcal: 1953,
       suggestedKcal: 1660,
-      estimatedDays: 132,
-      targetDate: "2027-05-02",
+      estimatedDays: 150,
+      targetDate: "2027-05-20",
       projectionStatus: "projected",
     });
     expect(r.curve).toHaveLength(13);
     expect(r.curve[0]).toEqual({ date: "2026-12-21", weightKg: 70 });
-    expect(r.curve.at(-1)).toEqual({ date: "2027-05-02", weightKg: 65 });
+    expect(r.curve.at(-1)).toEqual({ date: "2027-05-20", weightKg: 65 });
+    // Independent closed form for the daily recurrence, not a copy of the loop.
+    // 70 - (293 / 13.75) * (1 - (1 - 13.75 / 7700)^n) reaches 65 on day 150.
+    expect(r.curve[1]).toEqual({ date: "2027-01-03", weightKg: 69.51 });
   });
   it("supports male coefficient and a gain goal", () => {
     const r = assessHealth(
@@ -42,7 +45,7 @@ describe("deterministic health estimates", () => {
     expect(r.bmr).toBe(1586);
     expect(r.maintenanceKcal).toBe(1904);
     expect(r.suggestedKcal).toBe(2190);
-    expect(r.estimatedDays).toBe(135);
+    expect(r.estimatedDays).toBe(151);
     expect(r.curve.at(-1)?.weightKg).toBe(75);
   });
   it.each(["lose", "gain", "maintain"])(
@@ -83,6 +86,43 @@ describe("deterministic health estimates", () => {
     expect(assessHealth(standard, now).maintenanceKcal).toBe(
       assessHealth({ ...standard, exercise: "often" }, now).maintenanceKcal,
     );
+  });
+  it("slows as expenditure changes, rather than linearly interpolating the goal", () => {
+    const r = assessHealth(standard, now);
+    // Early and late intervals both span 12 days; the late weight loss is smaller.
+    const early = r.curve[1].weightKg - r.curve[2].weightKg;
+    const late = r.curve[11].weightKg - r.curve[12].weightKg;
+    expect(early).toBeGreaterThan(late);
+    expect(r.curve[6].weightKg).toBeLessThan(67.5);
+    for (let i = 1; i < r.curve.length; i++) {
+      expect(r.curve[i].weightKg).toBeLessThan(r.curve[i - 1].weightKg);
+      expect(r.curve[i].date > r.curve[i - 1].date).toBe(true);
+    }
+  });
+  it("does not force an unreachable target onto the end of a curve", () => {
+    const r = assessHealth(
+      {
+        ...standard,
+        goal: "gain",
+        sex: "male",
+        age: 80,
+        heightCm: 120,
+        weightKg: 35,
+        targetKg: 200,
+        activity: "sedentary",
+      },
+      now,
+    );
+    expect(r.projectionStatus).toBe("unavailable");
+    expect(r.targetDate).toBeNull();
+    expect(r.curve).toEqual([]);
+  });
+  it("samples a short projection without duplicate dates or overshooting the target", () => {
+    const r = assessHealth({ ...standard, targetKg: 69.9 }, now);
+    expect(r.estimatedDays).toBe(3);
+    expect(r.curve).toHaveLength(4);
+    expect(new Set(r.curve.map((p) => p.date)).size).toBe(4);
+    expect(r.curve.at(-1)?.weightKg).toBe(69.9);
   });
   it.each([
     [18.49999, "underweight"],
@@ -200,6 +240,19 @@ describe("report entitlement", () => {
         { active: true, expiresAt: null },
       ),
     ).toHaveProperty("details.curve"));
+  it("preserves the explanation of stored v1 results after the algorithm upgrade", () => {
+    const r = publicReport(
+      "old",
+      standard,
+      assessHealth(standard, now),
+      now.toISOString(),
+      { active: true, expiresAt: null },
+      "mifflin-demo-v1",
+    );
+    if (r.access !== "full") throw new Error("Expected full report");
+    expect(r.details.algorithmVersion).toBe("mifflin-demo-v1");
+    expect(r.details.modelNote).toContain("静态");
+  });
   it("checks inactive, expired, and future periods", () => {
     const sub = {
       status: "active",

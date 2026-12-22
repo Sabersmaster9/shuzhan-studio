@@ -41,6 +41,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run lint
+      - run: npm run format:check
       - run: npm test
       - run: npm run typecheck
       - name: Retain test evidence

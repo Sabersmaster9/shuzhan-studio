@@ -4,6 +4,10 @@ test("complete funnel survives interruption and unlocks after a demo payment", a
   page,
   context,
 }) => {
+  let progressReads = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/v1/me") progressReads++;
+  });
   await page.goto("/");
   await page.getByRole("button", { name: "找到我的舒展节奏" }).click();
   await page.getByRole("radio", { name: /轻盈一点/ }).click();
@@ -13,6 +17,7 @@ test("complete funnel survives interruption and unlocks after a demo payment", a
   await page.getByRole("spinbutton").fill("30");
   await page.getByRole("button", { name: "保存并继续" }).click();
   await expect(page).toHaveURL(/quiz\/height/);
+  expect(progressReads).toBe(1);
   // Close the page, then return with the same session cookies.
   const resumed = await context.newPage();
   await page.close();
@@ -70,6 +75,68 @@ test("complete funnel survives interruption and unlocks after a demo payment", a
   });
 });
 
+test("a slow initial read uses neutral loading copy and saves do not trigger another progress read", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "找到我的舒展节奏" }).click();
+  await expect(page.getByRole("radio").first()).toBeVisible();
+  let release: (() => void) | undefined;
+  let intercepted!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    intercepted = resolve;
+  });
+  await page.route(
+    "**/api/v1/me",
+    async (route) => {
+      intercepted();
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  const navigation = page.reload();
+  await pending;
+  try {
+    await expect(page.getByRole("status")).toHaveText("正在加载…");
+    await expect(page.getByText("正在找回你的进度…")).toHaveCount(0);
+  } finally {
+    release?.();
+  }
+  await navigation;
+  await expect(page.getByRole("radio").first()).toBeVisible();
+});
+
+test("a stale tab resolves a version conflict without overwriting another tab", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "找到我的舒展节奏" }).click();
+  await expect(page.getByRole("radio").first()).toBeVisible();
+  const state = await (await page.request.get("/api/v1/me")).json();
+  const changed = await context.request.put(
+    `/api/v1/assessments/${state.draft.id}/steps/goal`,
+    { data: { expectedVersion: 0, data: { goal: "gain" } } },
+  );
+  expect(changed.status()).toBe(200);
+  await page.getByRole("radio", { name: /轻盈一点/ }).click();
+  await page.getByRole("button", { name: "保存并继续" }).click();
+  await expect(
+    page.getByRole("button", { name: "载入最新答案" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "载入最新答案" }).click();
+  await expect(page.getByRole("radio", { name: /更有力量/ })).toBeChecked();
+  await page.getByRole("radio", { name: /轻盈一点/ }).click();
+  await page.getByRole("button", { name: "保存并继续" }).click();
+  await expect(page).toHaveURL(/quiz\/sex$/);
+  const saved = await (await page.request.get("/api/v1/me")).json();
+  expect(saved.draft.answers.goal).toBe("lose");
+  expect(saved.draft.version).toBe(2);
+});
+
 test("input feedback, unsaved values, and direct result access are handled", async ({
   page,
   browser,
@@ -122,4 +189,25 @@ test("a failed save keeps the answer and retries without falsely advancing", asy
   await expect(page).toHaveURL(/quiz\/sex$/);
   const after = await (await page.request.get("/api/v1/me")).json();
   expect(after.draft.answers.goal).toBe("lose");
+});
+
+test("starting again after the cookie disappears creates a fresh identity without a retry loop", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "找到我的舒展节奏" }).click();
+  await expect(page.getByRole("radio").first()).toBeVisible();
+  const original = await (await page.request.get("/api/v1/me")).json();
+  await page.getByRole("link", { name: "舒展 Studio 首页" }).click();
+  await expect(
+    page.getByRole("button", { name: "继续我的测评" }),
+  ).toBeVisible();
+  await context.clearCookies();
+  await page.getByRole("button", { name: "继续我的测评" }).click();
+  await expect(page.getByRole("radio").first()).toBeVisible();
+  const fresh = await (await page.request.get("/api/v1/me")).json();
+  expect(fresh.sessionId).not.toBe(original.sessionId);
+  expect(fresh.draft.id).not.toBe(original.draft.id);
+  expect(fresh.draft.answers).toEqual({});
 });

@@ -1,13 +1,13 @@
 :root {
   --paper: #faf9f5;
   --ink: #2e3a2d;
-  --muted: #7a8174;
+  --muted: #697360;
   --green: #526744;
   --green-dark: #3d5335;
   --line: #e1e4d9;
   --soft: #eef0e6;
   --white: #fffefa;
-  --serif: "Noto Serif SC", "Songti SC", "STSong", serif;
+  --font-ui: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -19,7 +19,7 @@ body {
   margin: 0;
   color: var(--ink);
   background: var(--paper);
-  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: var(--font-ui);
   font-size: 15px;
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
@@ -85,7 +85,7 @@ input:focus-visible {
   color: var(--green);
 }
 .brand > span {
-  font-family: var(--serif);
+  font-family: var(--font-ui);
   font-size: 25px;
   font-weight: 600;
   letter-spacing: 3px;
@@ -147,9 +147,9 @@ input:focus-visible {
   border-radius: 50%;
   background: #8e9d72;
 }
-.serif {
-  font-family: var(--serif);
-  font-weight: 400;
+.text-accent {
+  font-family: var(--font-ui);
+  font-weight: 500;
   color: var(--green);
 }
 h1,
@@ -196,7 +196,7 @@ h3 {
   color: var(--green);
 }
 .trust-note {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   display: flex;
   gap: 7px;
@@ -237,11 +237,11 @@ h3 {
   line-height: 1.42;
   letter-spacing: 1px;
 }
-.hero h1 .serif {
+.hero h1 .text-accent {
   display: inline-block;
   position: relative;
 }
-.hero h1 .serif:after {
+.hero h1 .text-accent:after {
   content: "";
   position: absolute;
   height: 7px;
@@ -441,7 +441,7 @@ h3 {
   padding-top: 20px;
 }
 .step-num {
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 14px;
   color: #8c987c;
 }
@@ -455,8 +455,85 @@ h3 {
   line-height: 2;
 }
 .quiz-wrap {
-  width: min(610px, calc(100% - 40px));
+  width: min(840px, calc(100% - 64px));
   margin: 40px auto 50px;
+}
+.quiz-form {
+  position: relative;
+  padding-right: 210px;
+}
+.step-illustration {
+  display: block;
+  width: 160px;
+  height: auto;
+  flex-shrink: 0;
+}
+.quiz-form > .step-illustration {
+  position: absolute;
+  width: 180px;
+  right: 0;
+  top: -10px;
+}
+.review-wrap > .step-illustration,
+.about-wrap > .step-illustration {
+  float: right;
+  width: 145px;
+  margin: 0 0 14px 22px;
+}
+.report-heading > .step-illustration {
+  order: 1;
+  width: 115px;
+  margin-left: auto;
+}
+.report-heading > .access-badge {
+  order: 2;
+}
+.checkout-copy > .step-illustration {
+  width: 160px;
+  margin-bottom: 20px;
+}
+.knowledge-section {
+  margin: 8px 0 32px;
+}
+.knowledge-section > h2 {
+  margin: 12px 0 22px;
+  font-size: 23px;
+}
+.knowledge-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+.knowledge-grid article {
+  border-top: 2px solid #d8decb;
+  padding: 22px 0 8px;
+}
+.knowledge-grid article > span {
+  font-size: 11px;
+  color: var(--green);
+  letter-spacing: 1px;
+}
+.knowledge-grid h3 {
+  font-size: 16px;
+  margin: 12px 0;
+}
+.knowledge-grid p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.9;
+}
+.knowledge-grid a,
+.about-wrap section a {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.about-wrap section a {
+  margin: 0;
+  font-size: inherit;
 }
 .quiz-progress {
   display: flex;
@@ -550,7 +627,7 @@ h3 {
   display: block;
 }
 .option small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 5px;
   display: block;
@@ -627,7 +704,7 @@ h3 {
   border-color: #b9866b;
 }
 .field-help {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 12px;
 }
@@ -827,7 +904,7 @@ h3 {
   margin-top: 8px;
 }
 .bmi-value {
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 70px;
   line-height: 1.2;
   margin: 20px 0 0;
@@ -930,7 +1007,7 @@ h3 {
 }
 .weight-direction strong {
   font-size: 38px;
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-weight: 400;
   line-height: 1.7;
 }
@@ -1102,7 +1179,7 @@ h3 {
   color: var(--muted);
 }
 .metric > p {
-  font-size: 10px;
+  font-size: 12px;
   color: #929984;
   margin-top: 14px;
 }
@@ -1117,8 +1194,17 @@ h3 {
 }
 .chart-note {
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
   color: #9aa18e;
+}
+.legacy-note {
+  padding: 14px 16px;
+  margin-top: 16px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--green-dark);
+  font-size: 12px;
+  line-height: 1.9;
 }
 .empty-chart {
   text-align: center;
@@ -1148,7 +1234,7 @@ h3 {
   color: #78816d;
 }
 .advice-list article > span {
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
   font-size: 15px;
   color: #98a387;
 }
@@ -1170,7 +1256,7 @@ h3 {
 }
 .model-note p {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 2;
   margin-top: 5px;
 }
@@ -1247,7 +1333,7 @@ h3 {
 .price {
   font-size: 65px;
   line-height: 1.3;
-  font-family: Georgia, serif;
+  font-family: var(--font-ui);
 }
 .price > span {
   font-size: 27px;
@@ -1287,7 +1373,7 @@ h3 {
   gap: 15px;
 }
 .pricing-disclaimer {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.9;
   color: #a1a790;
   border-top: 1px solid var(--line);
@@ -1456,7 +1542,7 @@ h3 {
   }
   .hero-copy > .trust-note {
     justify-content: center;
-    font-size: 10px;
+    font-size: 12px;
   }
   .hero-bottom {
     display: none;
@@ -1562,6 +1648,40 @@ h3 {
   }
   .quiz-wrap {
     margin-top: 25px;
+    width: calc(100% - 40px);
+  }
+  .quiz-form {
+    padding-right: 0;
+  }
+  .quiz-form > .step-illustration {
+    position: static;
+    float: right;
+    width: 100px;
+    margin: -12px 0 12px 10px;
+  }
+  .quiz-form .options,
+  .quiz-form .measurement {
+    clear: both;
+  }
+  .review-wrap > .step-illustration,
+  .about-wrap > .step-illustration {
+    width: 95px;
+    margin-left: 12px;
+  }
+  .report-heading > .step-illustration {
+    display: none;
+  }
+  .checkout-copy > .step-illustration {
+    float: right;
+    width: 105px;
+    margin: 0 0 10px 12px;
+  }
+  .knowledge-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .knowledge-section > h2 {
+    font-size: 21px;
   }
   .progress-segments {
     margin-bottom: 35px;
@@ -1589,7 +1709,7 @@ h3 {
     font-size: 13px;
   }
   .option small {
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.8;
   }
   .option-icon {
@@ -1643,7 +1763,7 @@ h3 {
     font-size: 8px;
   }
   .report-heading p {
-    font-size: 11px;
+    font-size: 12px;
   }
   .access-badge {
     font-size: 10px;
@@ -1768,7 +1888,7 @@ h3 {
     gap: 9px;
   }
   .model-note p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .report-end {
     font-size: 9px;
@@ -1811,7 +1931,7 @@ h3 {
     font-size: 20px;
   }
   .pricing-card .trust-note {
-    font-size: 10px;
+    font-size: 12px;
   }
   .about-wrap {
     margin-top: 35px;

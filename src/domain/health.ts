@@ -1,7 +1,9 @@
 import { answerSchema, type Answers } from "./assessment";
 
-export const ALGORITHM_VERSION = "mifflin-demo-v1";
+export const ALGORITHM_VERSION = "mifflin-dynamic-demo-v2";
 export const MODEL_NOTE =
+  "逐日更新体重对应能量需求的简化情景估算，不是 NIH 完整模型；未模拟身体组成、代谢适应或水分变化，不能替代医疗或营养专业建议。";
+export const LEGACY_MODEL_NOTE =
   "基于静态能量收支的演示估算，不能预测个人实际变化，也不能替代医疗或营养专业建议。";
 export type HealthReport = {
   bmi: number;
@@ -33,17 +35,18 @@ export function assessHealth(input: unknown, now: Date): HealthReport {
   if (!Number.isFinite(now.getTime()))
     throw new Error("Invalid calculation date");
   const bmi = a.weightKg / (a.heightCm / 100) ** 2;
+  const activityFactor = {
+    sedentary: 1.2,
+    light: 1.375,
+    moderate: 1.55,
+    active: 1.725,
+  }[a.activity];
   const bmr =
     10 * a.weightKg +
     6.25 * a.heightCm -
     5 * a.age +
     (a.sex === "male" ? 5 : -161);
-  const maintenanceKcal = round(
-    bmr *
-      { sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725 }[
-        a.activity
-      ],
-  );
+  const maintenanceKcal = round(bmr * activityFactor);
   const difference = a.targetKg - a.weightKg;
   const adjustment =
     difference === 0
@@ -59,33 +62,50 @@ export function assessHealth(input: unknown, now: Date): HealthReport {
   const energyDelta = suggestedKcal - maintenanceKcal;
   const start = new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
   const maintaining = difference === 0;
-  const candidateDays = maintaining
-    ? 0
-    : Math.ceil((Math.abs(difference) * 7700) / Math.abs(energyDelta));
-  const canProject =
-    maintaining ||
-    (Math.sign(energyDelta) === Math.sign(difference) &&
-      candidateDays <= 730 &&
-      candidateDays > 0);
-  const estimatedDays = canProject ? candidateDays : null;
+  // Daily Euler integration: intake stays fixed while estimated expenditure changes
+  // by 10 * activityFactor kcal for each kg relative to the initial weight.
+  // Keep unrounded weights internally; stop at target crossing, never force a
+  // target that the trajectory cannot reach within the bounded horizon.
+  const dailyWeights = [a.weightKg];
+  let estimatedDays: number | null = maintaining ? 0 : null;
+  if (!maintaining && Math.sign(energyDelta) === Math.sign(difference)) {
+    for (let d = 1; d <= 730; d++) {
+      const previous = dailyWeights[d - 1];
+      const expenditure =
+        maintenanceKcal + 10 * activityFactor * (previous - a.weightKg);
+      const next = previous + (suggestedKcal - expenditure) / 7700;
+      dailyWeights.push(next);
+      if (Math.sign(difference) * (next - a.targetKg) >= 0) {
+        estimatedDays = d;
+        dailyWeights[d] = a.targetKg; // Target crossed within this final day.
+        break;
+      }
+    }
+  }
+  const canProject = estimatedDays !== null;
   const targetDate =
     estimatedDays === null
       ? null
       : new Date(start.getTime() + estimatedDays * day)
           .toISOString()
           .slice(0, 10);
+  const sampleCount =
+    estimatedDays === null
+      ? 0
+      : maintaining
+        ? 1
+        : Math.min(12, estimatedDays) + 1;
   const curve =
     estimatedDays === null
       ? []
-      : Array.from({ length: maintaining ? 1 : 13 }, (_, i) => {
-          const fraction = maintaining ? 0 : i / 12;
+      : Array.from({ length: sampleCount }, (_, i) => {
+          const fraction = sampleCount === 1 ? 0 : i / (sampleCount - 1);
+          const elapsedDays = Math.round(estimatedDays * fraction);
           return {
-            date: new Date(
-              start.getTime() + Math.round(estimatedDays * fraction) * day,
-            )
+            date: new Date(start.getTime() + elapsedDays * day)
               .toISOString()
               .slice(0, 10),
-            weightKg: round(a.weightKg + difference * fraction, 1),
+            weightKg: round(dailyWeights[elapsedDays], 2),
           };
         });
   return {
@@ -105,8 +125,8 @@ export function assessHealth(input: unknown, now: Date): HealthReport {
     projectionNote: maintaining
       ? "你选择了维持体重，重点可以放在习惯和身体感受上。"
       : canProject
-        ? "按固定摄入差值与 7700 kcal/kg 的简化假设估算，实际变化并非线性。"
-        : "在本模型的摄入下限和两年预测范围内，无法给出适用日期。建议调整目标并咨询专业人士。",
+        ? "假设每日摄入与活动水平不变，随体重逐日更新能量需求；仍采用 7700 kcal/kg 的简化换算。图中没有加入随机波动，实际变化会有个体差异。"
+        : "在固定摄入与活动水平的假设下，本模型无法在两年内到达目标，因此不生成目标日期或曲线。可咨询专业人士重新评估目标。",
     weeklyMinutes: { rarely: 30, sometimes: 60, regularly: 90, often: 120 }[
       a.exercise
     ],

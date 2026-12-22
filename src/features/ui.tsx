@@ -68,6 +68,7 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 export function Button({
   children,
   busy,
+  busyLabel = "正在处理…",
   onClick,
   secondary = false,
   type = "button",
@@ -75,6 +76,7 @@ export function Button({
 }: {
   children: ReactNode;
   busy?: boolean;
+  busyLabel?: string;
   onClick?: () => void;
   secondary?: boolean;
   type?: "button" | "submit";
@@ -90,7 +92,7 @@ export function Button({
       {busy ? (
         <>
           <span className="spinner" />
-          正在处理
+          {busyLabel}
         </>
       ) : (
         children
@@ -142,7 +144,7 @@ export function ErrorNotice({
     </div>
   );
 }
-export function Loading({ label = "正在找回你的进度…" }: { label?: string }) {
+export function Loading({ label = "正在加载…" }: { label?: string }) {
   return (
     <div className="loading" role="status">
       <Flower2 className="loading-flower" size={38} strokeWidth={1} />
@@ -151,20 +153,27 @@ export function Loading({ label = "正在找回你的进度…" }: { label?: str
   );
 }
 export function useResource<T>(path: string) {
-  const [state, setState] = useState<{ data?: T; error?: unknown }>({});
+  const [state, setState] = useState<{
+    path?: string;
+    data?: T;
+    error?: unknown;
+  }>({});
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     api<T>(path, { signal: controller.signal }).then(
-      (data) => setState({ data }),
+      (data) => {
+        if (!controller.signal.aborted) setState({ path, data });
+      },
       (error) => {
-        if (!controller.signal.aborted) setState({ error });
+        if (!controller.signal.aborted) setState({ path, error });
       },
     );
     return () => controller.abort();
   }, [path, attempt]);
   return {
-    ...state,
+    data: state.path === path ? state.data : undefined,
+    error: state.path === path ? state.error : undefined,
     retry: () => {
       setState({});
       setAttempt((n) => n + 1);

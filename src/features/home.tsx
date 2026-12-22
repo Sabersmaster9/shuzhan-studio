@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -11,7 +11,8 @@ import {
   Activity,
 } from "lucide-react";
 import type { AssessmentDTO } from "@/domain/assessment";
-import { api, RequestError, type Me } from "./api";
+import { api, RequestError } from "./api";
+import { useSessionResource } from "./session-context";
 import {
   Shell,
   Eyebrow,
@@ -23,27 +24,42 @@ import {
 
 export function Home() {
   const router = useRouter();
-  const [me, setMe] = useState<Me | null>(null),
-    [ready, setReady] = useState(false);
+  const {
+    data: me,
+    ready,
+    error: sessionError,
+    remember,
+  } = useSessionResource();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>();
-  useEffect(() => {
-    api<Me>("/api/v1/me")
-      .then(setMe)
-      .catch((e) => {
-        if (!(e instanceof RequestError && e.status === 401)) setError(e);
-      })
-      .finally(() => setReady(true));
-  }, []);
   async function start() {
     setBusy(true);
     setError(undefined);
     try {
-      await api("/api/v1/sessions", { method: "POST", data: {} });
-      const a = await api<AssessmentDTO>("/api/v1/assessments", {
-        method: "POST",
-        data: {},
-      });
+      let session =
+        me ??
+        (await api<{ sessionId: string }>("/api/v1/sessions", {
+          method: "POST",
+          data: {},
+        }));
+      const createDraft = () =>
+        api<AssessmentDTO>("/api/v1/assessments", {
+          method: "POST",
+          data: {},
+        });
+      let a: AssessmentDTO;
+      try {
+        a = await createDraft();
+      } catch (failure) {
+        if (!(failure instanceof RequestError && failure.status === 401 && me))
+          throw failure;
+        session = await api<{ sessionId: string }>("/api/v1/sessions", {
+          method: "POST",
+          data: {},
+        });
+        a = await createDraft();
+      }
+      remember(session.sessionId, a);
       router.push(a.nextStep === "review" ? "/review" : `/quiz/${a.nextStep}`);
     } catch (e) {
       setError(e);
@@ -58,7 +74,7 @@ export function Home() {
           <h1>
             舒展身体，
             <br />
-            也舒展<span className="serif">生活。</span>
+            也舒展<span className="text-accent">生活。</span>
           </h1>
           <p className="hero-description">
             从了解自己开始，找到适合你的
@@ -74,8 +90,12 @@ export function Home() {
             </span>
             <span>免费测评</span>
           </div>
-          <Button busy={busy || !ready} onClick={start}>
-            {me?.draft ? "继续我的测评" : "找到我的舒展节奏"}
+          <Button busy={busy} busyLabel="正在准备测评…" onClick={start}>
+            {!ready
+              ? "开始 / 继续测评"
+              : me?.draft
+                ? "继续我的测评"
+                : "找到我的舒展节奏"}
             <ArrowRight size={19} />
           </Button>
           <TrustNote />
@@ -87,7 +107,15 @@ export function Home() {
               查看上次的报告 <MoveUpRight size={14} />
             </Link>
           )}
-          <ErrorNotice error={error} />
+          <ErrorNotice
+            error={
+              error ??
+              (sessionError instanceof RequestError &&
+              sessionError.status === 401
+                ? undefined
+                : sessionError)
+            }
+          />
           <div className="hero-bottom">
             <span className="little-line" />
             <p>
@@ -136,7 +164,7 @@ export function Home() {
         <div>
           <Eyebrow>SMALL STEPS, REAL CARE</Eyebrow>
           <h2>
-            一份更了解你的<span className="serif">开始。</span>
+            一份更了解你的<span className="text-accent">开始。</span>
           </h2>
           <p>简单的几个步骤，把期待变成清晰的方向。</p>
         </div>

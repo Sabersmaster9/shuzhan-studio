@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { Shell, Eyebrow } from "@/features/ui";
+import { StepIllustration } from "@/features/step-illustration";
+import { healthSources } from "@/features/wellness-content";
 export default function Page() {
   return (
     <Shell>
       <article className="about-wrap">
+        <StepIllustration scene="about" />
         <Eyebrow>MADE WITH CARE</Eyebrow>
         <h1>
           清楚了解，
           <br />
-          安心<span className="serif">开始。</span>
+          安心<span className="text-accent">开始。</span>
         </h1>
         <p className="lead">关于测评、数据与演示模型，你应该知道的事。</p>
         <section>
@@ -45,9 +48,31 @@ export default function Page() {
             kcal/天。这些是模型配置，不代表适合每个人的摄入建议。
           </p>
           <p>
-            目标日期使用实际采用的摄入差值与 7700 kcal/kg
-            的固定假设，预测最多两年。人体变化不是线性的，结果不构成个人成效承诺。无法适用时会明确显示不估算。支持年龄
-            18–80 岁、身高 120–230 cm、体重 35–250 kg；这些是软件支持范围。
+            新报告使用
+            mifflin-dynamic-demo-v2：固定每日摄入量和活动水平，逐日更新体重对应的基础代谢与能量消耗，仍采用
+            7700 kcal/kg
+            的简化换算，预测最多两年。若轨迹无法在期限内达到目标，则不提供日期；不通过插值强行到达目标。它不是
+            NIH
+            完整动态模型，未模拟身体组成、代谢适应或水分变化，也没有临床验证。已有
+            v1 报告保留原来的静态结果和版本，不自动重算。支持年龄 18–80 岁、身高
+            120–230 cm、体重 35–250 kg；这些是软件支持范围。
+          </p>
+        </section>
+        <section>
+          <h2>健康知识与参考来源</h2>
+          <p>
+            身体活动可以从少量开始，逐步增加。报告中的每周分钟数是演示用的入门安排，不等于长期健康目标，也不是针对个人的运动处方。
+          </p>
+          <p>
+            参考{" "}
+            <a href={healthSources.activity} target="_blank" rel="noreferrer">
+              WHO 身体活动与久坐行为指南
+            </a>
+            、
+            <a href={healthSources.model} target="_blank" rel="noreferrer">
+              NIH/NIDDK 体重动态模型研究
+            </a>
+            。这些来源帮助解释模型的边界，不代表本项目得到其认证或采用了完整研究模型。
           </p>
         </section>
         <section>

@@ -1,6 +1,6 @@
 # 健康测评挑战实施方案
 
-状态：已部署到 Render + Supabase Oregon；GitHub CI 通过 69 个单元测试、19 个 HTTP 集成测试和 6 个桌面/移动 E2E，公网主流程和接口验收通过。本文保留原实施规格；实际交付以 README、[验收记录](acceptance.md)、schema 和代码为准。
+状态：初版已部署到 Render + Supabase Oregon；本轮完善版本本地通过 73 个单元测试、20 个 HTTP 集成测试和 12 个桌面/移动 E2E。本文保留原实施规格；当前动态模型、交互优化、真实 CI 与线上验收状态以 README、[验收记录](acceptance.md)、schema 和代码为准。
 
 ## 1. 目标与分工
 

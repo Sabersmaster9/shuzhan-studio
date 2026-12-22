@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -16,7 +16,10 @@ import {
 import { answerLabel, type AssessmentDTO } from "@/domain/assessment";
 import { benefits, PLAN, type ReportDTO } from "@/domain/report";
 import type { HealthReport } from "@/domain/health";
-import { api, type Me } from "./api";
+import { api } from "./api";
+import { useSessionResource } from "./session-context";
+import { StepIllustration } from "./step-illustration";
+import { KnowledgeCards } from "./wellness-content";
 import {
   Shell,
   Eyebrow,
@@ -47,6 +50,7 @@ export function Results({ id }: { id: string }) {
     `/api/v1/assessments/${encodeURIComponent(id)}/result`,
   );
   const router = useRouter();
+  const session = useSessionResource();
   const [busy, setBusy] = useState(false),
     [restartError, setRestartError] = useState<unknown>();
   async function restart() {
@@ -56,6 +60,13 @@ export function Results({ id }: { id: string }) {
         method: "POST",
         data: {},
       });
+      const current =
+        session.data ??
+        (await api<{ sessionId: string }>("/api/v1/sessions", {
+          method: "POST",
+          data: {},
+        }));
+      session.remember(current.sessionId, a);
       router.push(`/quiz/${a.nextStep === "review" ? "goal" : a.nextStep}`);
     } catch (e) {
       setRestartError(e);
@@ -76,10 +87,11 @@ export function Results({ id }: { id: string }) {
       ) : (
         <div className="wrap results-wrap">
           <div className="report-heading">
+            <StepIllustration scene="report" />
             <div>
               <Eyebrow>YOUR WELLNESS, YOUR PACE</Eyebrow>
               <h1>
-                属于你的<span className="serif">舒展起点。</span>
+                属于你的<span className="text-accent">舒展起点。</span>
               </h1>
               <p>了解现在，才能温柔地走向下一步。</p>
             </div>
@@ -185,7 +197,7 @@ export function Results({ id }: { id: string }) {
                 <h2>
                   让下一步，
                   <br />
-                  更有<span className="serif">方向。</span>
+                  更有<span className="text-accent">方向。</span>
                 </h2>
                 <p>
                   在免费摘要之外，更具体地了解能量需求、目标趋势和轻运动节奏。
@@ -231,7 +243,7 @@ export function Results({ id }: { id: string }) {
                     data.details.projectionStatus === "maintaining"
                       ? "维持状态，从今天的好习惯开始"
                       : data.details.estimatedDays !== null
-                        ? `约 ${data.details.estimatedDays} 天 · 静态模型估算`
+                        ? `约 ${data.details.estimatedDays} 天 · ${data.details.algorithmVersion === "mifflin-demo-v1" ? "静态" : "动态"}情景估算`
                         : "超出模型适用条件或两年范围"
                   }
                 />
@@ -250,6 +262,11 @@ export function Results({ id }: { id: string }) {
                   <p className="muted small">{data.details.projectionNote}</p>
                 </div>
                 <WeightCurve points={data.details.curve} />
+                {data.details.algorithmVersion === "mifflin-demo-v1" && (
+                  <p className="legacy-note">
+                    这份报告保留了旧版静态估算。可在下方选择“重新测评”，使用更新后的动态情景模型生成一份新报告。
+                  </p>
+                )}
                 <p className="chart-note">
                   曲线为模型估算，不是实际运动成效承诺。
                 </p>
@@ -260,7 +277,7 @@ export function Results({ id }: { id: string }) {
                   <h2>
                     让运动，
                     <br />
-                    轻轻融入<span className="serif">日常。</span>
+                    轻轻融入<span className="text-accent">日常。</span>
                   </h2>
                 </div>
                 <div className="advice-list">
@@ -272,6 +289,7 @@ export function Results({ id }: { id: string }) {
                   ))}
                 </div>
               </section>
+              <KnowledgeCards />
               <div className="model-note">
                 <ShieldCheck size={20} />
                 <div>
@@ -325,7 +343,17 @@ function Metric({
     </section>
   );
 }
+function subscribeChartViewport(changed: () => void) {
+  const query = window.matchMedia("(max-width: 700px)");
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+}
 function WeightCurve({ points }: { points: HealthReport["curve"] }) {
+  const mobile = useSyncExternalStore(
+    subscribeChartViewport,
+    () => window.matchMedia("(max-width: 700px)").matches,
+    () => false,
+  );
   if (!points.length)
     return (
       <div className="empty-chart">
@@ -335,33 +363,40 @@ function WeightCurve({ points }: { points: HealthReport["curve"] }) {
   const values = points.map((p) => p.weightKg),
     min = Math.min(...values) - 1,
     max = Math.max(...values) + 1;
+  const startTime = Date.parse(points[0].date);
+  const duration = Date.parse(points.at(-1)!.date) - startTime;
+  const width = mobile ? 360 : 800,
+    left = mobile ? 32 : 60,
+    right = width - left;
   const coords = points.map(
-    (p, i) =>
-      `${60 + (points.length === 1 ? 0 : i / (points.length - 1)) * 680},${180 - ((p.weightKg - min) / (max - min)) * 145}`,
+    (p) =>
+      `${left + (duration === 0 ? 0 : (Date.parse(p.date) - startTime) / duration) * (right - left)},${180 - ((p.weightKg - min) / (max - min)) * 145}`,
   );
   return (
     <svg
       className="weight-chart"
-      viewBox="0 0 800 240"
+      viewBox={`0 0 ${width} 240`}
       role="img"
       aria-label={`体重估算曲线，从 ${points[0].weightKg} 到 ${points.at(-1)!.weightKg} 千克`}
     >
       {[45, 105, 165].map((y) => (
         <line
           key={y}
-          x1="60"
+          x1={left}
           y1={y}
-          x2="740"
+          x2={right}
           y2={y}
           stroke="#e5e8df"
           strokeDasharray="4 5"
         />
       ))}
-      <path
-        d={`M${coords.join(" L")} L740,195 L60,195 Z`}
-        fill="#e7ecd9"
-        opacity=".6"
-      />
+      {points.length > 1 && (
+        <path
+          d={`M${coords.join(" L")} L${right},195 L${left},195 Z`}
+          fill="#e7ecd9"
+          opacity=".6"
+        />
+      )}
       <polyline
         points={coords.join(" ")}
         stroke="#637C49"
@@ -372,7 +407,7 @@ function WeightCurve({ points }: { points: HealthReport["curve"] }) {
       {points
         .filter((_, i) => i === 0 || i === points.length - 1)
         .map((p, i, arr) => {
-          const x = i === 0 ? 60 : 740,
+          const x = i === 0 ? left : right,
             y = 180 - ((p.weightKg - min) / (max - min)) * 145;
           return (
             <g key={`${i}-${p.date}`}>
@@ -402,10 +437,10 @@ function WeightCurve({ points }: { points: HealthReport["curve"] }) {
   );
 }
 export function Checkout({ assessmentId }: { assessmentId: string }) {
-  const resource = useResource<Me>("/api/v1/me"),
-    report = useResource<ReportDTO>(
-      `/api/v1/assessments/${encodeURIComponent(assessmentId)}/result`,
-    );
+  const { invalidate } = useSessionResource();
+  const report = useResource<ReportDTO>(
+    `/api/v1/assessments/${encodeURIComponent(assessmentId)}/result`,
+  );
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>();
   const router = useRouter();
@@ -423,6 +458,7 @@ export function Checkout({ assessmentId }: { assessmentId: string }) {
         method: "POST",
         data: { eventId, assessmentId, planCode: PLAN.code },
       });
+      invalidate();
       router.push(`/results/${assessmentId}`);
     } catch (e) {
       setError(e);
@@ -435,11 +471,12 @@ export function Checkout({ assessmentId }: { assessmentId: string }) {
         <BackLink href={`/results/${assessmentId}`}>返回我的摘要</BackLink>
         <div className="checkout-grid">
           <div className="checkout-copy">
+            <StepIllustration scene="checkout" />
             <Eyebrow>MORE CLARITY, LESS PRESSURE</Eyebrow>
             <h1>
               为自己，
               <br />
-              多一点<span className="serif">了解。</span>
+              多一点<span className="text-accent">了解。</span>
             </h1>
             <p className="lead">
               把零散的信息，变成清晰的下一步。
@@ -485,18 +522,18 @@ export function Checkout({ assessmentId }: { assessmentId: string }) {
                 答案与报告安全保存在当前会话
               </li>
             </ul>
-            <ErrorNotice error={error ?? resource.error ?? report.error} />
-            {resource.data && report.data ? (
-              resource.data.subscription.active ? (
+            <ErrorNotice error={error ?? report.error} />
+            {report.data ? (
+              report.data.subscription.active ? (
                 <Link className="button" href={`/results/${assessmentId}`}>
                   你已解锁，查看完整报告 <ArrowRight size={17} />
                 </Link>
               ) : (
-                <Button busy={busy} onClick={pay}>
+                <Button busy={busy} busyLabel="正在解锁报告…" onClick={pay}>
                   模拟支付并解锁 <ArrowRight size={18} />
                 </Button>
               )
-            ) : !resource.error && !report.error ? (
+            ) : !report.error ? (
               <Loading label="正在确认报告…" />
             ) : null}
             <TrustNote>演示流程，不需要银行卡，不会扣款</TrustNote>

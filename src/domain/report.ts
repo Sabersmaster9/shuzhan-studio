@@ -1,5 +1,10 @@
 import { type Answers } from "./assessment";
-import { ALGORITHM_VERSION, MODEL_NOTE, type HealthReport } from "./health";
+import {
+  ALGORITHM_VERSION,
+  MODEL_NOTE,
+  LEGACY_MODEL_NOTE,
+  type HealthReport,
+} from "./health";
 
 export const PLAN = {
   code: "studio_30d",
@@ -67,7 +72,8 @@ export function publicReport(
       weeklyMinutes: r.weeklyMinutes,
       advice: r.advice,
       algorithmVersion,
-      modelNote: MODEL_NOTE,
+      modelNote:
+        algorithmVersion === "mifflin-demo-v1" ? LEGACY_MODEL_NOTE : MODEL_NOTE,
     },
   };
 }

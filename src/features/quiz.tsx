@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, CheckCheck, PencilLine } from "lucide-react";
@@ -11,7 +11,9 @@ import {
   type AssessmentDTO,
   type StepDefinition,
 } from "@/domain/assessment";
-import { api, RequestError, type Me } from "./api";
+import { api, RequestError } from "./api";
+import { useSessionResource } from "./session-context";
+import { StepIllustration } from "./step-illustration";
 import {
   Shell,
   Button,
@@ -21,11 +23,10 @@ import {
   BackLink,
   Icon,
   Eyebrow,
-  useResource,
 } from "./ui";
 
 export function Quiz({ stepKey }: { stepKey: string }) {
-  const resource = useResource<Me>("/api/v1/me");
+  const resource = useSessionResource();
   const stepIndex = steps.findIndex((s) => s.key === stepKey);
   if (stepIndex < 0)
     return (
@@ -83,6 +84,12 @@ function QuizForm({
   index: number;
 }) {
   const router = useRouter();
+  const { updateDraft, invalidate } = useSessionResource();
+  const nextPath =
+    index === steps.length - 1 ? "/review" : `/quiz/${steps[index + 1].key}`;
+  useEffect(() => {
+    router.prefetch(nextPath);
+  }, [router, nextPath]);
   const [assessment, setAssessment] = useState(initial);
   const [value, setValue] = useState(String(initial.answers[step.field] ?? ""));
   const [busy, setBusy] = useState(false),
@@ -125,7 +132,7 @@ function QuizForm({
     }
     setBusy(true);
     try {
-      await api<AssessmentDTO>(
+      const saved = await api<AssessmentDTO>(
         `/api/v1/assessments/${assessment.id}/steps/${step.key}`,
         {
           method: "PUT",
@@ -135,12 +142,10 @@ function QuizForm({
           },
         },
       );
-      router.push(
-        index === steps.length - 1
-          ? "/review"
-          : `/quiz/${steps[index + 1].key}`,
-      );
+      updateDraft(saved);
+      router.push(nextPath);
     } catch (e) {
+      if (e instanceof RequestError && e.status === 401) invalidate();
       if (e instanceof RequestError && e.code === "VERSION_CONFLICT") {
         try {
           setConflict(
@@ -173,6 +178,7 @@ function QuizForm({
         ))}
       </div>
       <form className="quiz-form" onSubmit={save} noValidate>
+        <StepIllustration scene={step.key} />
         <Eyebrow>{step.eyebrow}</Eyebrow>
         <h1>{step.title}</h1>
         <p className="lead">{step.description}</p>
@@ -265,6 +271,7 @@ function QuizForm({
               className="text-button"
               onClick={() => {
                 setAssessment(conflict);
+                updateDraft(conflict);
                 setValue(String(conflict.answers[step.field] ?? ""));
                 setError(undefined);
                 setConflict(undefined);
@@ -275,7 +282,7 @@ function QuizForm({
           </div>
         )}
         <div className="quiz-actions">
-          <Button type="submit" busy={busy}>
+          <Button type="submit" busy={busy} busyLabel="正在保存…">
             {index === steps.length - 1 ? "检查我的答案" : "保存并继续"}
             <ArrowRight size={18} />
           </Button>
@@ -292,7 +299,7 @@ function QuizForm({
   );
 }
 export function Review() {
-  const { data, error, retry } = useResource<Me>("/api/v1/me");
+  const { data, error, retry, submitted } = useSessionResource();
   const [busy, setBusy] = useState(false),
     [submitError, setSubmitError] = useState<unknown>();
   const router = useRouter();
@@ -305,6 +312,7 @@ export function Review() {
         method: "POST",
         data: { expectedVersion: data.draft.version },
       });
+      submitted(data.draft.id);
       router.push(`/results/${data.draft.id}`);
     } catch (e) {
       setSubmitError(e);
@@ -332,9 +340,10 @@ export function Review() {
       ) : (
         <div className="review-wrap">
           <BackLink href="/quiz/activity">返回测评</BackLink>
+          <StepIllustration scene="review" />
           <Eyebrow>ONE MOMENT FOR YOURSELF</Eyebrow>
           <h1>
-            来，认识一下<span className="serif">此刻的你。</span>
+            来，认识一下<span className="text-accent">此刻的你。</span>
           </h1>
           <p className="lead">
             确认下面的信息，我们将据此生成你的健康测评报告。
@@ -363,13 +372,19 @@ export function Review() {
               </Link>
             ))}
           </div>
-          <ErrorNotice error={submitError} />
+          <ErrorNotice
+            error={submitError}
+            retry={() => {
+              retry();
+              setSubmitError(undefined);
+            }}
+          />
           {data.draft.completedSteps.length < 8 ? (
             <Link href={`/quiz/${data.draft.nextStep}`} className="button">
               补齐未完成的信息 <ArrowRight size={18} />
             </Link>
           ) : (
-            <Button busy={busy} onClick={submit}>
+            <Button busy={busy} busyLabel="正在生成报告…" onClick={submit}>
               生成我的免费报告 <ArrowRight size={18} />
             </Button>
           )}

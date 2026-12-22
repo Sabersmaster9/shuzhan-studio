@@ -328,7 +328,12 @@ describe("session, entitlement and atomic demo payment", () => {
     ).not.toMatch(/suggestedKcal|curve|targetDate|inputSnapshot/);
     const html = await (await c.request(`/results/${a.id}`)).text();
     expect(html).not.toContain("suggestedKcal");
-    expect(html).not.toContain("2027-05-02");
+    const stored = await db.assessmentResult.findUniqueOrThrow({
+      where: { assessmentId: a.id },
+    });
+    expect(html).not.toContain(
+      (stored.report as { targetDate: string }).targetDate,
+    );
     const event = payBody(a.id);
     const pay = await c.request("/pay", "POST", event),
       outcome = await pay.json();
@@ -366,6 +371,46 @@ describe("session, entitlement and atomic demo payment", () => {
     expect((await (await c.request(endpoint)).json()).access).toBe("preview");
     const stranger = await client();
     expect((await stranger.request("/pay", "POST", event)).status).toBe(409);
+  });
+  it("serves a stored v1 report unchanged after the model upgrade", async () => {
+    const c = await client(),
+      a = await submitted(c);
+    const stored = await db.assessmentResult.findUniqueOrThrow({
+      where: { assessmentId: a.id },
+    });
+    const legacy = {
+      ...(stored.report as Record<string, unknown>),
+      estimatedDays: 132,
+      targetDate: "2027-05-02",
+      curve: [
+        { date: "2026-12-21", weightKg: 70 },
+        { date: "2027-05-02", weightKg: 65 },
+      ],
+      projectionNote: "原始静态估算",
+    };
+    await db.assessmentResult.update({
+      where: { assessmentId: a.id },
+      data: { algorithmVersion: "mifflin-demo-v1", report: legacy },
+    });
+    await c.request("/pay", "POST", payBody(a.id));
+    const report = await (
+      await c.request(`/api/v1/assessments/${a.id}/result`)
+    ).json();
+    expect(report.details).toMatchObject({
+      algorithmVersion: "mifflin-demo-v1",
+      estimatedDays: 132,
+      targetDate: "2027-05-02",
+      curve: legacy.curve,
+      projectionNote: "原始静态估算",
+    });
+    expect(report.details.modelNote).toContain("静态");
+    expect(
+      (
+        await db.assessmentResult.findUniqueOrThrow({
+          where: { assessmentId: a.id },
+        })
+      ).report,
+    ).toEqual(legacy);
   });
   it("does not extend the subscription when different payment events race", async () => {
     const c = await client(),
