@@ -6,7 +6,7 @@
 
 线上体验：**<https://shuzhan-studio.onrender.com/>**。Render Free + Supabase Oregon，支持完整测评与模拟支付；无真实扣费。空闲 15 分钟后首次访问可能需要约一分钟唤醒。
 
-[验收记录](docs/acceptance.md)：v3 本地验证已通过 76 个单元测试、24 个集成测试和 16 个桌面/移动 E2E；线上与 CI 的对应版本见验收记录。动态模型标准样例约 150 天，旧版报告保留约 132 天。
+[验收记录](docs/acceptance.md)：v3 已完成本地、公网接口和线上浏览器验证；76 个单元测试、24 个集成测试和 16 个桌面/移动 E2E 均通过 [真实 CI](https://github.com/Sabersmaster9/shuzhan-studio/actions/runs/50992228102)。动态模型标准样例约 150 天，旧版报告保留约 132 天。
 
 **评审从这里开始：[成果查看、手动体验、一键验收与交付清单](docs/reviewer-guide.md)。** 数据库关系见 [独立 Schema 图](docs/schema.md)，免费与完整响应见 [公开合成对比样例](docs/evidence)。
 

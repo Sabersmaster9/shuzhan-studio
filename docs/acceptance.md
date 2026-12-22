@@ -1,5 +1,17 @@
 # 线上验收记录
 
+## v3 验收（2026-12-22）
+
+v3 功能提交 `050fbfbec00c6cd2c9b5c8a819f3cdfe519abeb9` 已通过 [真实 CI](https://github.com/Sabersmaster9/shuzhan-studio/actions/runs/50992228102)，Render 已确认该提交 Live。本文后半部分保留 v2 历史记录，测试数量以本节 v3 为准。
+
+- 本地与 CI：76 项单元测试、24 项真实 PostgreSQL HTTP 集成测试、16 项桌面/手机尺寸 E2E 全部通过；lint、TypeScript strict、格式检查与生产构建通过。
+- v3 公网脚本通过：[验收摘要](evidence/live-v3.json)、[免费响应](evidence/preview-v3.json)、[完整响应](evidence/full-v3.json)。除原有持久化、免费白名单、隔离、重放、动态模型外，新增力量目标可降低体重、保持状态可降低体重、减重目标不能更高、有效权益覆盖新报告、新身份确认与旧记录隔离。
+- 线上浏览器实际从首页二次确认切换新身份，填写“更有力量、女性参数、30 岁、165 cm、70 → 65 kg、偶尔运动、轻度活动”，先看到免费摘要与方案页，再模拟支付看到完整报告（1660 kcal、约 150 天）。与 v2 沿用会员 Cookie 的浏览器检查区分。
+- 八题各自的 SVG 场景、男女参数外观切换、即时反馈与手机无横向溢出由本地桌面/手机 E2E 验证；浏览器另外核对线上显示与目标提示。
+- v3 是产品交付版本，计算模型仍为 `mifflin-dynamic-demo-v2`；旧快照未重算、枚举键兼容历史。
+
+## v2 历史验收
+
 初版公网验收：2026-12-21；完善版本的本地、CI 与公网接口验收：2026-12-22。应用：<https://shuzhan-studio.onrender.com/>；托管：Render Free Oregon；数据库：Supabase Oregon。数据均为虚构成年人的合成样例。
 
 完善功能提交：`479a127`，Render 已确认 Live。[对应真实通过的 GitHub Actions](https://github.com/Sabersmaster9/shuzhan-studio/actions/runs/50982620805)。首次上线提交为 `3cfa1be`。后续交付材料提交的状态以仓库 CI 徽章和 Actions 列表为准。
