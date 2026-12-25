@@ -72,10 +72,13 @@ async function route(request: NextRequest, context: Context) {
         return json(await reportHistory(session.userId, before[0]));
       }
       if (path.length === 1 && method === "POST") {
-        z.object({})
+        const { schemaVersion } = z
+          .object({
+            schemaVersion: z.union([z.literal(1), z.literal(2)]).optional(),
+          })
           .strict()
           .parse(await body(request));
-        return json(await startAssessment(session.userId), 201);
+        return json(await startAssessment(session.userId, schemaVersion), 201);
       }
       if (id && path.length === 2 && method === "GET")
         return json(assessmentDTO(await ownedAssessment(session.userId, id)));

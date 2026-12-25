@@ -1,6 +1,6 @@
 # HTTP API
 
-基础 URL 为部署域名，开发时为 `http://localhost:3000`。所有写操作使用 `Content-Type: application/json`，浏览器必须同源；CLI 可以不带 Origin。请求上限 8 KiB。数值必须为 JSON number，拒绝数字字符串、空值、布尔、未知字段与非有限值。
+基础 URL 为部署域名，开发时为 `http://localhost:3000`。所有写操作使用 `Content-Type: application/json`，浏览器必须同源；CLI 可以不带 Origin。请求上限 8 KiB。数值必须为 JSON number，拒绝数字字符串、布尔、未知字段与非有限值。仅明确可跳过的字段接受 null。
 
 ## 会话与错误
 
@@ -36,7 +36,7 @@
 
 ## 测评
 
-- `POST /api/v1/assessments`，`{}`：返回活动草稿；没有则创建。并发调用也只有一个草稿。
+- `POST /api/v1/assessments` 优先返回已有草稿，并发调用也只有一个。新建时网页发送 `{"schemaVersion":2}`，旧客户端发送 `{}` 或显式版本 1。返回草稿包含版本 2 时使用 14 题，省略该字段时为 8 题。
 - `GET /api/v1/assessments/:id`：自己的答案、version、completedSteps、nextStep、updatedAt。无计算或付费结果。
 - `PUT /api/v1/assessments/:id/steps/:step`：保存一组答案。形如 `{"expectedVersion":0,"data":{"goal":"lose"}}`。
 - `POST /api/v1/assessments/:id/submit`：形如 `{"expectedVersion":8}`。从数据库读取完整答案计算并持久化。重复提交同一已提交记录返回同一记录标识。
@@ -52,6 +52,19 @@
 | target   | targetKg  | 数字 35–250，最终提交校验目标方向与 BMI 下限   |
 | exercise | exercise  | `rarely` / `sometimes` / `regularly` / `often` |
 | activity | activity  | `sedentary` / `light` / `moderate` / `active`  |
+
+扩展问卷追加以下步骤。保存时使用同一 PUT 协议，例如 `{"expectedVersion":8,"data":{"waistCm":null}}` 表示跳过。零值是有效记录时会参与解读。提交时六步都要有值或明确跳过，expectedVersion 始终取上次响应。
+
+| step     | data 字段       | 合法值（均可 null）  |
+| -------- | --------------- | -------------------- |
+| waist    | waistCm         | 35–220，最多一位小数 |
+| moderate | moderateMinutes | 0–10080 整数         |
+| vigorous | vigorousMinutes | 0–10080 整数         |
+| strength | strengthDays    | 0–7 整数             |
+| sitting  | sittingHours    | 0–24，最多一位小数   |
+| sleep    | sleepHours      | 0–24，最多一位小数   |
+
+每周两种活动时间之和上限 10080 分钟，日均坐姿与睡眠之和上限 24 小时。完整报告 details 可含 profile、pace 和 comparison。全部跳过时省略习惯报告，维持或无可用趋势时省略对照情景。日期为空时仍可能有两年趋势。旧版快照保留原字段。
 
 `lose`（轻盈一点）只允许目标不高于当前体重；`gain`（更有力量）与 `maintain`（保持好状态）允许目标低于、等于或高于当前体重。枚举名称兼容历史记录，不代表必须增重或严格保持相同数值。所有向下调整的目标仍需满足目标 BMI ≥ 18.5；数值范围和精度不变。摄入与日期依据实际体重差估算，不预测力量、肌肉量或体脂。
 

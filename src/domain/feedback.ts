@@ -49,6 +49,18 @@ export function stepFeedback(
     }
     case "exercise":
       return `${label}。起步建议会参考这个习惯，不会重复计入活动消耗。`;
+    case "waist":
+      return "将结合身高计算腰高比。它无法直接测出体脂率。";
+    case "moderate":
+      return "快走和骑行也算在内，下一题单独记录高强度活动。";
+    case "vigorous":
+      return "按每分钟高强度约折合 2 分钟中等强度计算周总量。";
+    case "strength":
+      return "力量训练看天数，和有氧活动分钟分开统计。";
+    case "sitting":
+      return "这项用于安排日常活动间歇，不会重复计入热量。";
+    case "sleep":
+      return "报告将按你的年龄段对照睡眠时长参考。";
     case "activity":
       return `${label}。这一项会和身体参数一起估算日常能量需求。`;
   }

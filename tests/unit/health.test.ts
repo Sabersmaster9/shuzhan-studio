@@ -21,16 +21,15 @@ describe("deterministic health estimates", () => {
       bmr: 1420,
       maintenanceKcal: 1953,
       suggestedKcal: 1660,
-      estimatedDays: 150,
-      targetDate: "2027-05-20",
+      estimatedDays: 278,
+      targetDate: "2027-09-25",
       projectionStatus: "projected",
     });
-    expect(r.curve).toHaveLength(13);
+    expect(r.curve).toHaveLength(27);
     expect(r.curve[0]).toEqual({ date: "2026-12-21", weightKg: 70 });
-    expect(r.curve.at(-1)).toEqual({ date: "2027-05-20", weightKg: 65 });
-    // Independent closed form for the daily recurrence, not a copy of the loop.
-    // 70 - (293 / 13.75) * (1 - (1 - 13.75 / 7700)^n) reaches 65 on day 150.
-    expect(r.curve[1]).toEqual({ date: "2027-01-03", weightKg: 69.51 });
+    expect(r.curve.at(-1)).toEqual({ date: "2027-09-25", weightKg: 65 });
+    // Solving 1 - 120/293 = 2^(-d/365) gives a crossing between day 277 and 278.
+    expect(r.curve[1]).toEqual({ date: "2027-01-01", weightKg: 69.748 });
   });
   it("supports male coefficient and a gain goal", () => {
     const r = assessHealth(
@@ -46,7 +45,7 @@ describe("deterministic health estimates", () => {
     expect(r.bmr).toBe(1586);
     expect(r.maintenanceKcal).toBe(1904);
     expect(r.suggestedKcal).toBe(2190);
-    expect(r.estimatedDays).toBe(151);
+    expect(r.estimatedDays).toBe(287);
     expect(r.curve.at(-1)?.weightKg).toBe(75);
   });
   it.each(["lose", "gain", "maintain"])(
@@ -90,11 +89,11 @@ describe("deterministic health estimates", () => {
   });
   it("slows as expenditure changes, rather than linearly interpolating the goal", () => {
     const r = assessHealth(standard, now);
-    // Early and late intervals both span 12 days; the late weight loss is smaller.
+    // These two intervals both span 10 days.
     const early = r.curve[1].weightKg - r.curve[2].weightKg;
-    const late = r.curve[11].weightKg - r.curve[12].weightKg;
+    const late = r.curve[24].weightKg - r.curve[25].weightKg;
     expect(early).toBeGreaterThan(late);
-    expect(r.curve[6].weightKg).toBeLessThan(67.5);
+    expect(r.curve[13].weightKg).toBeLessThan(67.5);
     for (let i = 1; i < r.curve.length; i++) {
       expect(r.curve[i].weightKg).toBeLessThan(r.curve[i - 1].weightKg);
       expect(r.curve[i].date > r.curve[i - 1].date).toBe(true);
@@ -116,13 +115,14 @@ describe("deterministic health estimates", () => {
     );
     expect(r.projectionStatus).toBe("unavailable");
     expect(r.targetDate).toBeNull();
-    expect(r.curve).toEqual([]);
+    expect(r.curve.at(-1)?.weightKg).toBeLessThan(200);
+    expect(r.curve.at(-1)?.date).toBe("2028-12-20");
   });
   it("samples a short projection without duplicate dates or overshooting the target", () => {
     const r = assessHealth({ ...standard, targetKg: 69.9 }, now);
-    expect(r.estimatedDays).toBe(3);
-    expect(r.curve).toHaveLength(4);
-    expect(new Set(r.curve.map((p) => p.date)).size).toBe(4);
+    expect(r.estimatedDays).toBe(5);
+    expect(r.curve).toHaveLength(6);
+    expect(new Set(r.curve.map((p) => p.date)).size).toBe(6);
     expect(r.curve.at(-1)?.weightKg).toBe(69.9);
   });
   it.each([
@@ -147,7 +147,7 @@ describe("validation is strict at model and step boundaries", () => {
       expect(result.suggestedKcal).toBe(1660);
       expect(result.suggestedKcal).toBeLessThan(result.maintenanceKcal);
       expect(result.curve.at(-1)?.weightKg).toBe(65);
-      expect(result.estimatedDays).toBe(150);
+      expect(result.estimatedDays).toBe(278);
       expect(answerFeedback("target", 65, answers)).toContain("可以继续");
     },
   );

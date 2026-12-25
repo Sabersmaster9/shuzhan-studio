@@ -1,6 +1,6 @@
 # 部署与线上验收
 
-> v4 尚未上线。发布前先在目标数据库运行 `npm run db:migrate`，应用新增的计划表、可空时长列和历史索引。发布后再按本文验证。下文的已发布记录指此前交付版。
+> v5 发布前先对目标库执行 `npm run db:migrate`，用 `npx prisma migrate status` 确认四条迁移均已应用。待 CI 和 Render 部署完成后，检查 /sample 的两种体重情景，并用新会话验收 14 步流程。下方 2026-12-21 为 v3 历史记录。
 
 线上地址：<https://shuzhan-studio.onrender.com/>。2026-12-21 已部署并完成主流程与接口验收，详见 [验收记录](acceptance.md)。本地使用 Docker PostgreSQL；测试环境使用独立的 shuzhan_test。
 

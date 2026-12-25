@@ -6,6 +6,8 @@ import {
   checkSchema,
   timeSchema,
   progress,
+  profileSchema,
+  extendedSteps,
   steps,
   stepSchema,
   submitSchema,
@@ -29,9 +31,9 @@ export const uuid = (id: string) => {
   return id;
 };
 export function answersOf(a: Assessment): DraftAnswers {
-  const answers: DraftAnswers = {};
+  const answers: DraftAnswers = profileSchema.partial().parse(a.profile);
   for (const s of steps) {
-    const value = a[s.field];
+    const value = a[s.field as keyof Assessment];
     if (value !== null)
       Object.assign(answers, {
         [s.field]: value instanceof Prisma.Decimal ? value.toNumber() : value,
@@ -49,7 +51,8 @@ export function assessmentDTO(a: Assessment): AssessmentDTO {
     ...(a.sessionMinutes === null
       ? {}
       : { sessionMinutes: timeSchema.parse(a.sessionMinutes) }),
-    ...progress(answers),
+    ...(a.schemaVersion === 2 ? { schemaVersion: 2 } : {}),
+    ...progress(answers, a.schemaVersion),
     updatedAt: a.updatedAt.toISOString(),
   };
 }
@@ -58,14 +61,19 @@ export async function ownedAssessment(userId: string, id: string) {
   if (!a) throw new ApiError(404, "NOT_FOUND", "未找到这份测评。");
   return a;
 }
-export async function startAssessment(userId: string) {
+export async function startAssessment(
+  userId: string,
+  schemaVersion: 1 | 2 = 1,
+) {
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
     const current = await tx.assessment.findFirst({
       where: { userId, status: "draft" },
     });
     if (current) return assessmentDTO(current);
-    return assessmentDTO(await tx.assessment.create({ data: { userId } }));
+    return assessmentDTO(
+      await tx.assessment.create({ data: { userId, schemaVersion } }),
+    );
   });
 }
 async function lockAssessment(
@@ -85,7 +93,7 @@ export async function saveStep(
   input: unknown,
 ) {
   uuid(id);
-  const step = steps.find((s) => s.key === stepKey);
+  const step = extendedSteps.find((s) => s.key === stepKey);
   if (!step && stepKey !== "time")
     throw new ApiError(404, "STEP_NOT_FOUND", "未找到这个步骤。");
   const { expectedVersion, data } = step
@@ -99,6 +107,8 @@ export async function saveStep(
         "ALREADY_SUBMITTED",
         "这份报告已生成，请重新开始一份测评。",
       );
+    if (step?.optional && a.schemaVersion !== 2)
+      throw new ApiError(409, "SCHEMA_MISMATCH", "此草稿沿用八题版本。");
     if (
       step
         ? answersOf(a)[step.field] === (data as DraftAnswers)[step.field]
@@ -113,7 +123,14 @@ export async function saveStep(
       );
     const updated = await tx.assessment.update({
       where: { id },
-      data: { ...data, version: { increment: 1 } },
+      data: step?.optional
+        ? {
+            profile: profileSchema
+              .partial()
+              .parse({ ...profileSchema.partial().parse(a.profile), ...data }),
+            version: { increment: 1 },
+          }
+        : { ...data, version: { increment: 1 } },
     });
     return assessmentDTO(updated);
   });
@@ -135,6 +152,7 @@ export async function submitAssessment(
         "VERSION_CONFLICT",
         "答案已更新，请检查最新答案后重新提交。",
       );
+    if (a.schemaVersion === 2) profileSchema.parse(a.profile);
     const answers = answerSchema.parse(answersOf(a));
     const now = new Date();
     const report = assessHealth(answers, now);

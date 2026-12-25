@@ -15,6 +15,12 @@ export default function Page() {
     targetKg: 65,
     exercise: "sometimes",
     activity: "light",
+    waistCm: 84,
+    moderateMinutes: 90,
+    vigorousMinutes: 15,
+    strengthDays: 1,
+    sittingHours: 8.5,
+    sleepHours: 6.5,
   };
   const date = new Date("2026-01-01T00:00:00Z");
   const report = assessHealth(answers, date);

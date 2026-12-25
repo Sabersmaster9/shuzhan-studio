@@ -42,7 +42,7 @@ export function Home() {
       const createDraft = () =>
         api<AssessmentDTO>("/api/v1/assessments", {
           method: "POST",
-          data: {},
+          data: { schemaVersion: 2 },
         });
       let a: AssessmentDTO;
       try {
@@ -74,16 +74,16 @@ export function Home() {
             也舒展<span>生活</span>。
           </h1>
           <p className="cover-desc">
-            从你的运动习惯和空闲时间出发，
+            读懂身体围度、活动量和睡眠，
             <br />
             找到这周可以坚持的居家练习。
           </p>
           <div className="cover-meta">
             <span>
-              <Clock3 />约 2 分钟
+              <Clock3 />约 3 分钟
             </span>
             <span>
-              <ListChecks />8 个问题
+              <ListChecks />8 题 + 6 项选填
             </span>
             <span>免费摘要</span>
           </div>

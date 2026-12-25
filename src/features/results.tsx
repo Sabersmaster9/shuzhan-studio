@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -14,9 +14,10 @@ import {
   MoveUpRight,
 } from "lucide-react";
 import { answerLabel, type AssessmentDTO } from "@/domain/assessment";
+import { BodyReport, Trend } from "./body-report";
 import { Week } from "./week";
 import { benefits, PLAN, type ReportDTO } from "@/domain/report";
-import { activityFactors, type HealthReport } from "@/domain/health";
+import { activityFactors } from "@/domain/health";
 import { api } from "./api";
 import { useSessionResource } from "./session-context";
 import { DemoIdentitySwitch } from "./demo-identity";
@@ -127,7 +128,7 @@ function ReportView({
     try {
       const a = await api<AssessmentDTO>("/api/v1/assessments", {
         method: "POST",
-        data: {},
+        data: { schemaVersion: 2 },
       });
       const current =
         session.data ??
@@ -167,22 +168,22 @@ function ReportView({
             : "免费健康摘要"}
         </span>
       </div>
-      {data.access === "full" && practice && data.details.checkins && (
-        <Week
-          plan={practice}
-          initial={data.details.checkins}
-          id={data.assessmentId}
-          reload={reload}
-          sample={sample}
-        />
-      )}
+      {data.access === "full" && data.details.profile && (
+        <>
+          <nav className="report-nav" aria-label="报告章节">
+            <a href="#habits">身体概况</a>
+            <a href="#trend">体重趋势</a>
+            <a href="#week">练习计划</a>
+          </nav>
+          <BodyReport profile={data.details.profile} />
+        </>
+      )}{" "}
       {data.access === "full" && !sample && (
         <p className="membership-note" role="status">
           当前浏览器的 30
           天模拟权益仍有效，有效期内的新报告会直接解锁，无需再次模拟支付。想查看付费界面，可在页面底部使用全新演示身份。
         </p>
       )}
-
       {data.access === "preview" && first && (
         <section className="first-look">
           <BookOpen />
@@ -198,7 +199,7 @@ function ReportView({
       )}
       <div className="report-grid">
         <section className="card bmi-card">
-          <span className="card-kicker">BODY MASS INDEX</span>
+          <span className="card-kicker">身体指标 · BMI</span>
           <h2>身体质量指数</h2>
           <div className="bmi-value">
             {data.summary.bmi.toFixed(2)}
@@ -230,7 +231,7 @@ function ReportView({
           <span className="round-icon">
             <Leaf size={22} />
           </span>
-          <span className="card-kicker">YOUR INTENTION</span>
+          <span className="card-kicker">本次目标</span>
           <h2>{answerLabel("goal", data.summary.goal)}</h2>
           <div className="weight-direction">
             <div>
@@ -367,13 +368,13 @@ function ReportView({
               </p>
             </details>
           )}
-          <section className="card curve-card">
+          <section className="card curve-card" id="trend">
             <div>
-              <span className="card-kicker">A POSSIBLE DIRECTION</span>
+              <span className="card-kicker">情景模拟 · 非实测记录</span>
               <h2>体重变化情景</h2>
               <p className="muted small">{data.details.projectionNote}</p>
             </div>
-            <WeightCurve key={data.assessmentId} points={data.details.curve} />
+            <Trend details={data.details} />
             {data.details.algorithmVersion === "mifflin-demo-v1" && (
               <p className="legacy-note">
                 这份报告保留了旧版静态估算。可在下方选择“重新测评”，使用更新后的动态情景模型生成一份新报告。
@@ -400,6 +401,15 @@ function ReportView({
                 ))}
               </div>
             </section>
+          )}
+          {data.access === "full" && practice && data.details.checkins && (
+            <Week
+              plan={practice}
+              initial={data.details.checkins}
+              id={data.assessmentId}
+              reload={reload}
+              sample={sample}
+            />
           )}
           <KnowledgeCards />
           <div className="model-note">
@@ -462,143 +472,6 @@ function Metric({
       {unit && <span className="metric-unit">{unit}</span>}
       <p>{note}</p>
     </section>
-  );
-}
-function subscribeChartViewport(changed: () => void) {
-  const query = window.matchMedia("(max-width: 700px)");
-  query.addEventListener("change", changed);
-  return () => query.removeEventListener("change", changed);
-}
-function WeightCurve({ points }: { points: HealthReport["curve"] }) {
-  const mobile = useSyncExternalStore(
-    subscribeChartViewport,
-    () => window.matchMedia("(max-width: 700px)").matches,
-    () => false,
-  );
-  const [index, setIndex] = useState(Math.floor(points.length / 2));
-  if (!points.length)
-    return (
-      <div className="empty-chart">
-        目前无法生成适用的预测曲线，请调整目标或咨询专业人士。
-      </div>
-    );
-  const values = points.map((p) => p.weightKg),
-    min = Math.min(...values) - 1,
-    max = Math.max(...values) + 1;
-  const startTime = Date.parse(points[0].date);
-  const duration = Date.parse(points.at(-1)!.date) - startTime;
-  const width = mobile ? 360 : 800,
-    left = mobile ? 44 : 60,
-    right = width - left;
-  const coords = points.map(
-    (p) =>
-      `${left + (duration === 0 ? 0 : (Date.parse(p.date) - startTime) / duration) * (right - left)},${180 - ((p.weightKg - min) / (max - min)) * 145}`,
-  );
-  const [cx, cy] = coords[index].split(",");
-  const point = points[index];
-  const elapsed = Math.round((Date.parse(point.date) - startTime) / 86400000);
-  return (
-    <>
-      <svg
-        className="weight-chart"
-        viewBox={`0 0 ${width} 240`}
-        role="img"
-        aria-label={`体重估算曲线，从 ${points[0].weightKg} 到 ${points.at(-1)!.weightKg} 千克`}
-      >
-        {[45, 105, 165].map((y) => (
-          <line
-            key={y}
-            x1={left}
-            y1={y}
-            x2={right}
-            y2={y}
-            stroke="#e5e8df"
-            strokeDasharray="4 5"
-          />
-        ))}
-        {points.length > 1 && (
-          <path
-            d={`M${coords.join(" L")} L${right},195 L${left},195 Z`}
-            fill="#e7ecd9"
-            opacity=".6"
-          />
-        )}
-        <polyline
-          points={coords.join(" ")}
-          stroke="#637C49"
-          fill="none"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        {points
-          .filter((_, i) => i === 0 || i === points.length - 1)
-          .map((p, i, arr) => {
-            const x = i === 0 ? left : right,
-              y = 180 - ((p.weightKg - min) / (max - min)) * 145;
-            return (
-              <g key={`${i}-${p.date}`}>
-                <circle cx={x} cy={y} r="5" fill="#637C49" />
-                <text
-                  x={x}
-                  y={y - 14}
-                  textAnchor={i === 0 ? "start" : "end"}
-                  fill="#344a30"
-                  fontSize="14"
-                >
-                  {p.weightKg} kg
-                </text>
-                <text
-                  x={x}
-                  y="222"
-                  textAnchor={i === 0 ? "start" : "end"}
-                  fill="#77816d"
-                  fontSize="12"
-                >
-                  {arr.length === 1 ? "维持目标" : p.date}
-                </text>
-              </g>
-            );
-          })}
-        {points.length > 1 && (
-          <g>
-            <line
-              x1={cx}
-              x2={cx}
-              y1={cy}
-              y2={195}
-              stroke="#b1552c"
-              strokeDasharray="3 4"
-            />
-            <circle
-              cx={cx}
-              cy={cy}
-              fill="#b1552c"
-              r={6}
-              stroke="white"
-              strokeWidth={2}
-            />
-          </g>
-        )}
-      </svg>
-      {points.length > 1 && (
-        <div className="scrub">
-          <label htmlFor="projection-point">查看估算节点</label>
-          <output htmlFor="projection-point">
-            {point.date} · {elapsed === 0 ? "起点" : elapsed + " 天后"} ·{" "}
-            <b>{point.weightKg} kg</b>
-          </output>
-          <input
-            id="projection-point"
-            type="range"
-            min={0}
-            max={points.length - 1}
-            value={index}
-            aria-valuetext={point.date + "，" + point.weightKg + " 千克"}
-            onChange={(e) => setIndex(Number(e.target.value))}
-          />
-        </div>
-      )}
-    </>
   );
 }
 export function Checkout({ assessmentId }: { assessmentId: string }) {

@@ -117,7 +117,7 @@ try {
     owner,
     "/api/v1/assessments",
     "POST",
-    {},
+    { schemaVersion: 2 },
     201,
   );
   const answers = [
@@ -130,8 +130,17 @@ try {
     ["exercise", "exercise", "sometimes"],
     ["activity", "activity", "light"],
   ];
-  for (let i = 0; i < answers.length; i++) {
-    const [step, field, value] = answers[i];
+  const expanded = [
+    ...answers,
+    ["waist", "waistCm", 84],
+    ["moderate", "moderateMinutes", 90],
+    ["vigorous", "vigorousMinutes", 15],
+    ["strength", "strengthDays", 1],
+    ["sitting", "sittingHours", 8.5],
+    ["sleep", "sleepHours", 6.5],
+  ];
+  for (let i = 0; i < expanded.length; i++) {
+    const [step, field, value] = expanded[i];
     ({ data: draft } = await request(
       owner,
       `/api/v1/assessments/${draft.id}/steps/${step}`,
@@ -149,7 +158,7 @@ try {
   await request(owner, `/api/v1/assessments/${draft.id}/submit`, "POST", {
     expectedVersion: draft.version,
   });
-  passed("eight-step submission");
+  passed("14-step submission");
   const resultPath = `/api/v1/assessments/${draft.id}/result`;
   const { response, data: preview } = await request(owner, resultPath);
   assert.equal(preview.access, "preview");
@@ -213,19 +222,25 @@ try {
   passed("payment replay and distinct events do not extend active access");
   const { data: full } = await request(owner, resultPath);
   assert.equal(full.access, "full");
-  assert.equal(full.details.algorithmVersion, "mifflin-dynamic-demo-v2");
+  assert.equal(full.details.algorithmVersion, "hall-response-demo-v3");
   assert.equal(full.details.bmr, 1420);
   assert.equal(full.details.suggestedKcal, 1660);
-  assert.equal(full.details.estimatedDays, 150);
-  assert.equal(full.details.curve.length, 13);
+  assert.equal(full.details.estimatedDays, 278);
+  assert.equal(full.details.curve.length, 27);
   assert.equal(full.details.curve[0].weightKg, 70);
   assert.equal(full.details.curve.at(-1).weightKg, 65);
-  assert.ok(full.details.curve[6].weightKg < 67.5);
+  assert.ok(full.details.curve[13].weightKg < 67.5);
   assert.equal(full.details.targetDate, full.details.curve.at(-1).date);
   const { data: fresh } = await request(owner, resultPath);
   assert.deepEqual(fresh, full);
   await writeFile(resolve(out, "full.json"), JSON.stringify(full, null, 2));
-  passed("persisted v2 report: 150 days, 13 nonlinear samples, stable date");
+  assert.equal(full.details.profile.recorded, 6);
+  assert.equal(full.details.profile.items[1].value, "120 分钟");
+  assert.equal(full.details.comparison.targetDate, null);
+  assert.ok(full.details.pace.firstKg > full.details.pace.lastKg);
+  passed(
+    "persisted v3 model: 278 days, 27 samples, 6 wellness inputs, slower final month and alternative scenario",
+  );
   assert.equal(full.details.practice.version, "week-v1");
   assert.equal(full.details.weeklyMinutes, 60);
   const [a, b] = await Promise.all(

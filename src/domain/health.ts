@@ -1,11 +1,18 @@
+import { trajectory, type Trajectory } from "./trajectory";
+import { summarizeProfile } from "./profile";
 import { answerSchema, type Answers } from "./assessment";
 
-export const ALGORITHM_VERSION = "mifflin-dynamic-demo-v2";
+export const ALGORITHM_VERSION = "hall-response-demo-v3";
 export const MODEL_NOTE =
+  "用 Hall 等研究中超重成年人的群体经验值近似长期变化。对其他人群、短期和大幅变化尤其不确定。没有模拟水分、身体组成或个人代谢适应，不能作为饮食处方。";
+export const V2_MODEL_NOTE =
   "逐日更新体重对应能量需求的简化情景估算，不是 NIH 完整模型；未模拟身体组成、代谢适应或水分变化，不能替代医疗或营养专业建议。";
 export const LEGACY_MODEL_NOTE =
   "基于静态能量收支的演示估算，不能预测个人实际变化，也不能替代医疗或营养专业建议。";
 export type HealthReport = {
+  profile?: ReturnType<typeof summarizeProfile>;
+  pace?: Trajectory["pace"];
+  comparison?: Trajectory;
   bmi: number;
   bmiCategory: "underweight" | "normal" | "overweight" | "obese";
   bmr: number;
@@ -20,7 +27,7 @@ export type HealthReport = {
   advice: string[];
 };
 const round = (n: number, digits = 0) => Number(n.toFixed(digits));
-const day = 86_400_000;
+
 export function bmiCategory(bmi: number): HealthReport["bmiCategory"] {
   return bmi < 18.5
     ? "underweight"
@@ -61,55 +68,24 @@ export function assessHealth(input: unknown, now: Date): HealthReport {
         )
       : round(maintenanceKcal + adjustment);
   const energyDelta = suggestedKcal - maintenanceKcal;
-  const start = new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+
+  const { curve, targetDate, estimatedDays, pace } = trajectory(
+    a.weightKg,
+    a.targetKg,
+    energyDelta,
+    now,
+  );
+  const profile = summarizeProfile(a);
+  const comparison =
+    curve.length > 1
+      ? trajectory(a.weightKg, a.targetKg, energyDelta / 2, now)
+      : undefined;
   const maintaining = difference === 0;
-  // Daily Euler integration: intake stays fixed while estimated expenditure changes
-  // by 10 * activityFactor kcal for each kg relative to the initial weight.
-  // Keep unrounded weights internally; stop at target crossing, never force a
-  // target that the trajectory cannot reach within the bounded horizon.
-  const dailyWeights = [a.weightKg];
-  let estimatedDays: number | null = maintaining ? 0 : null;
-  if (!maintaining && Math.sign(energyDelta) === Math.sign(difference)) {
-    for (let d = 1; d <= 730; d++) {
-      const previous = dailyWeights[d - 1];
-      const expenditure =
-        maintenanceKcal + 10 * activityFactor * (previous - a.weightKg);
-      const next = previous + (suggestedKcal - expenditure) / 7700;
-      dailyWeights.push(next);
-      if (Math.sign(difference) * (next - a.targetKg) >= 0) {
-        estimatedDays = d;
-        dailyWeights[d] = a.targetKg; // Target crossed within this final day.
-        break;
-      }
-    }
-  }
   const canProject = estimatedDays !== null;
-  const targetDate =
-    estimatedDays === null
-      ? null
-      : new Date(start.getTime() + estimatedDays * day)
-          .toISOString()
-          .slice(0, 10);
-  const sampleCount =
-    estimatedDays === null
-      ? 0
-      : maintaining
-        ? 1
-        : Math.min(12, estimatedDays) + 1;
-  const curve =
-    estimatedDays === null
-      ? []
-      : Array.from({ length: sampleCount }, (_, i) => {
-          const fraction = sampleCount === 1 ? 0 : i / (sampleCount - 1);
-          const elapsedDays = Math.round(estimatedDays * fraction);
-          return {
-            date: new Date(start.getTime() + elapsedDays * day)
-              .toISOString()
-              .slice(0, 10),
-            weightKg: round(dailyWeights[elapsedDays], 2),
-          };
-        });
   return {
+    pace,
+    ...(comparison ? { comparison } : {}),
+    ...(profile ? { profile } : {}),
     bmi: round(bmi, 2),
     bmiCategory: bmiCategory(bmi),
     bmr: round(bmr),
@@ -125,9 +101,11 @@ export function assessHealth(input: unknown, now: Date): HealthReport {
         : "unavailable",
     projectionNote: maintaining
       ? "你选择了维持体重，重点可以放在习惯和身体感受上。"
-      : canProject
-        ? "假设每日摄入与活动水平不变，随体重逐日更新能量需求；仍采用 7700 kcal/kg 的简化换算。图中没有加入随机波动，实际变化会有个体差异。"
-        : "在固定摄入与活动水平的假设下，本模型无法在两年内到达目标，因此不生成目标日期或曲线。可咨询专业人士重新评估目标。",
+      : !curve.length
+        ? "演示摄入下限与目标方向冲突，无法推演此情景。请咨询专业人士。"
+        : canProject
+          ? "固定摄入变化下，模型中的变化速度逐渐放慢。曲线表示长期趋势，日常称重可能上下波动。"
+          : "按当前假设，两年内无法达到设定体重。图中保留两年内的趋势，不给出达标日期。",
     weeklyMinutes: { rarely: 30, sometimes: 60, regularly: 90, often: 120 }[
       a.exercise
     ],

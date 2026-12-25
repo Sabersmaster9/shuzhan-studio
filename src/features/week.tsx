@@ -56,7 +56,7 @@ export function Week({
     }
   }
   return (
-    <section className="week" aria-label="第一周练习">
+    <section id="week" className="week" aria-label="第一周练习">
       <div className="week-head">
         <div>
           <span className="card-kicker">WEEK 01 · 居家轻运动</span>

@@ -3,6 +3,7 @@ import { type Answers } from "./assessment";
 import {
   ALGORITHM_VERSION,
   MODEL_NOTE,
+  V2_MODEL_NOTE,
   LEGACY_MODEL_NOTE,
   type HealthReport,
 } from "./health";
@@ -65,7 +66,11 @@ export function publicReport(
     },
     subscription,
     benefits: practice
-      ? ["7 天练习表、分段指引与打卡", ...benefits.slice(0, 2)]
+      ? [
+          ...(r.profile ? ["围度、睡眠与活动量解读"] : []),
+          "7 天练习表、分段指引与打卡",
+          ...benefits.slice(0, 2),
+        ]
       : benefits,
   };
   if (!subscription.active)
@@ -75,6 +80,9 @@ export function publicReport(
     access: "full" as const,
     locked: false as const,
     details: {
+      ...(algorithmVersion === ALGORITHM_VERSION
+        ? { pace: r.pace, comparison: r.comparison, profile: r.profile }
+        : {}),
       bmr: r.bmr,
       maintenanceKcal: r.maintenanceKcal,
       suggestedKcal: r.suggestedKcal,
@@ -88,7 +96,11 @@ export function publicReport(
       advice: r.advice,
       algorithmVersion,
       modelNote:
-        algorithmVersion === "mifflin-demo-v1" ? LEGACY_MODEL_NOTE : MODEL_NOTE,
+        algorithmVersion === "mifflin-demo-v1"
+          ? LEGACY_MODEL_NOTE
+          : algorithmVersion === "mifflin-dynamic-demo-v2"
+            ? V2_MODEL_NOTE
+            : MODEL_NOTE,
     },
   };
 }

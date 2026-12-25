@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, PencilLine, MessageCircle } from "lucide-react";
 import {
-  steps,
+  stepsFor,
   fields,
   answerSchema,
   answerLabel,
@@ -29,8 +29,9 @@ import {
 
 export function Quiz({ stepKey }: { stepKey: string }) {
   const resource = useSessionResource();
+  const steps = stepsFor(resource.data?.draft?.schemaVersion);
   const stepIndex = steps.findIndex((s) => s.key === stepKey);
-  if (stepIndex < 0)
+  if (resource.ready && !resource.error && stepIndex < 0)
     return (
       <Shell compact>
         <div className="narrow empty-state">
@@ -87,6 +88,7 @@ function QuizForm({
 }) {
   const router = useRouter();
   const { updateDraft, invalidate } = useSessionResource();
+  const steps = stepsFor(initial.schemaVersion);
   const reviewing = initial.completedSteps.length === steps.length;
   const nextPath =
     reviewing || index === steps.length - 1
@@ -111,15 +113,15 @@ function QuizForm({
     step.key === "sex" && (value === "male" || value === "female")
       ? value
       : assessment.answers.sex;
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
+  async function save(skip = false) {
+    if (busy) return;
     setValidation("");
     setError(undefined);
-    if (!fields[step.field].safeParse(parsedValue).success) {
+    if (!fields[step.field].safeParse(skip ? null : parsedValue).success) {
       setValidation(
         step.options
           ? "请选择一个适合你的选项。"
-          : `请填写 ${step.min}–${step.max} ${step.unit}之间的${step.field === "age" ? "整数" : "数字，最多一位小数"}。`,
+          : `请填写 ${step.min}–${step.max} ${step.unit}之间的${step.field === "age" || step.integer ? "整数" : "数字，最多一位小数"}。`,
       );
       return;
     }
@@ -135,8 +137,22 @@ function QuizForm({
         exercise: "rarely",
         activity: "sedentary",
       });
-      if (!trial.success) {
-        setValidation(trial.error.issues[0]?.message ?? "请检查目标体重。");
+      const targetError = trial.error?.issues.find(
+        (i) => i.path[0] === "targetKg",
+      );
+      if (targetError) {
+        setValidation(targetError.message);
+        return;
+      }
+    }
+    if (step.optional && !skip) {
+      const trial = answerSchema.safeParse({
+        ...assessment.answers,
+        [step.field]: parsedValue,
+      });
+      const issue = trial.error?.issues.find((i) => i.path[0] === step.field);
+      if (issue) {
+        setValidation(issue.message);
         return;
       }
     }
@@ -148,7 +164,7 @@ function QuizForm({
           method: "PUT",
           data: {
             expectedVersion: assessment.version,
-            data: { [step.field]: parsedValue },
+            data: { [step.field]: skip ? null : parsedValue },
           },
         },
       );
@@ -184,24 +200,27 @@ function QuizForm({
           {reviewing ? "返回确认" : "上一步"}
         </BackLink>
         <span>
-          了解自己 <b>{String(index + 1).padStart(2, "0")}</b> / 08
+          {step.optional ? "选填" : "基础测评"}{" "}
+          <b>{String(index + 1).padStart(2, "0")}</b> / {steps.length}
         </span>
       </div>
       <div
         className="progress-segments"
-        aria-label={`第 ${index + 1} 步，共 8 步`}
+        aria-label={`第 ${index + 1} 步，共 ${steps.length} 步`}
       >
         {steps.map((s, i) => (
           <span key={s.key} className={i <= index ? "filled" : ""} />
         ))}
       </div>
-      <form className="quiz-form" onSubmit={save} noValidate>
-        <StepIllustration
-          scene={step.key}
-          sex={character}
-          answered={!!feedback}
-          value={parsedValue}
-        />
+      <form
+        className="quiz-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+        noValidate
+      >
+        <StepIllustration scene={step.key} sex={character} />
         <Eyebrow>{step.eyebrow}</Eyebrow>
         <h1>{step.title}</h1>
         <p className="lead">{step.description}</p>
@@ -271,8 +290,10 @@ function QuizForm({
                 id={step.field}
                 name={step.field}
                 type="number"
-                inputMode={step.field === "age" ? "numeric" : "decimal"}
-                step={step.field === "age" ? "1" : "0.1"}
+                inputMode={
+                  step.field === "age" || step.integer ? "numeric" : "decimal"
+                }
+                step={step.field === "age" || step.integer ? "1" : "0.1"}
                 min={step.min}
                 max={step.max}
                 value={value}
@@ -283,13 +304,13 @@ function QuizForm({
                 placeholder={step.placeholder}
                 aria-describedby="measurement-help"
                 aria-invalid={!!validation}
-                autoFocus
+                autoComplete="off"
               />
               <span>{step.unit}</span>
             </div>
             <p id="measurement-help" className="field-help">
               支持范围 {step.min}–{step.max} {step.unit}
-              {step.field !== "age" && "，最多一位小数"}
+              {step.field !== "age" && !step.integer && "，最多一位小数"}
             </p>
             {step.field === "targetKg" &&
               assessment.answers.weightKg !== undefined && (
@@ -357,6 +378,18 @@ function QuizForm({
                 : "保存并继续"}
             <ArrowRight size={18} />
           </Button>
+          {step.optional && (
+            <button
+              className="skip-step text-button"
+              type="button"
+              disabled={busy}
+              onClick={() => save(true)}
+            >
+              {assessment.answers[step.field] != null
+                ? "清除并跳过"
+                : "暂时跳过"}
+            </button>
+          )}
           <TrustNote>
             {assessment.completedSteps.length
               ? "先前答案已保存，继续后保存本步"
@@ -370,11 +403,13 @@ function QuizForm({
 }
 export function Review() {
   const { data, error, retry, submitted, updateDraft } = useSessionResource();
+  const steps = stepsFor(data?.draft?.schemaVersion);
   const [savingTime, setSavingTime] = useState(false);
   const valid = answerSchema.safeParse(data?.draft?.answers);
   const targetIssue = valid.success
     ? undefined
-    : valid.error.issues.find((i) => i.code === "custom")?.message;
+    : valid.error.issues.find((i) => i.code === "custom");
+  const problem = steps.find((s) => s.field === targetIssue?.path[0]);
   const [busy, setBusy] = useState(false),
     [submitError, setSubmitError] = useState<unknown>();
   const router = useRouter();
@@ -458,6 +493,12 @@ export function Review() {
                       targetKg: "目标体重",
                       exercise: "运动频率",
                       activity: "日常活动",
+                      waistCm: "腰围",
+                      moderateMinutes: "中等强度",
+                      vigorousMinutes: "高强度",
+                      strengthDays: "力量训练",
+                      sittingHours: "日均坐姿",
+                      sleepHours: "日均睡眠",
                     }[s.field]
                   }
                 </span>
@@ -495,7 +536,8 @@ export function Review() {
           </fieldset>
           {targetIssue && (
             <p className="validation" role="alert">
-              {targetIssue} <Link href="/quiz/target">修改目标体重 →</Link>
+              {targetIssue.message}{" "}
+              <Link href={`/quiz/${problem?.key ?? "target"}`}>修改答案 →</Link>
             </p>
           )}
           <ErrorNotice
@@ -505,7 +547,7 @@ export function Review() {
               setSubmitError(undefined);
             }}
           />
-          {data.draft.completedSteps.length < 8 ? (
+          {data.draft.completedSteps.length < steps.length ? (
             <Link href={`/quiz/${data.draft.nextStep}`} className="button">
               补齐未完成的信息 <ArrowRight size={18} />
             </Link>

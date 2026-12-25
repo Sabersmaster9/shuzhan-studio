@@ -16,7 +16,16 @@ export const activitySchema = z.enum([
 ]);
 const measurement = (min: number, max: number) =>
   z.number().min(min).max(max).multipleOf(0.1);
-export const fields = {
+export const profileFields = {
+  waistCm: measurement(35, 220).nullable(),
+  moderateMinutes: z.number().int().min(0).max(10080).nullable(),
+  vigorousMinutes: z.number().int().min(0).max(10080).nullable(),
+  strengthDays: z.number().int().min(0).max(7).nullable(),
+  sittingHours: measurement(0, 24).nullable(),
+  sleepHours: measurement(0, 24).nullable(),
+};
+export const profileSchema = z.object(profileFields).strict();
+const coreFields = {
   goal: goalSchema,
   sex: sexSchema,
   age: z.number().int().min(18).max(80),
@@ -26,10 +35,24 @@ export const fields = {
   exercise: exerciseSchema,
   activity: activitySchema,
 };
+export const fields = { ...coreFields, ...profileFields };
 export const answerSchema = z
-  .object(fields)
+  .object(coreFields)
+  .extend(profileSchema.partial().shape)
   .strict()
   .superRefine((a, ctx) => {
+    if ((a.sittingHours ?? 0) + (a.sleepHours ?? 0) > 24)
+      ctx.addIssue({
+        code: "custom",
+        path: ["sleepHours"],
+        message: "每天的清醒坐姿时间与睡眠之和不能超过 24 小时。",
+      });
+    if ((a.moderateMinutes ?? 0) + (a.vigorousMinutes ?? 0) > 10080)
+      ctx.addIssue({
+        code: "custom",
+        path: ["vigorousMinutes"],
+        message: "两种强度的活动时间之和不能超过一周。",
+      });
     const issue = (message: string) =>
       ctx.addIssue({ code: "custom", path: ["targetKg"], message });
     if (a.goal === "lose" && a.targetKg > a.weightKg)
@@ -53,6 +76,12 @@ export const stepKeys = [
   "target",
   "exercise",
   "activity",
+  "waist",
+  "moderate",
+  "vigorous",
+  "strength",
+  "sitting",
+  "sleep",
 ] as const;
 export type StepKey = (typeof stepKeys)[number];
 export type StepDefinition = {
@@ -61,6 +90,8 @@ export type StepDefinition = {
   eyebrow: string;
   title: string;
   description: string;
+  optional?: boolean;
+  integer?: boolean;
   unit?: string;
   placeholder?: string;
   min?: number;
@@ -204,7 +235,7 @@ export const steps: StepDefinition[] = [
   {
     key: "activity",
     field: "activity",
-    eyebrow: "最后一个小问题",
+    eyebrow: "全天活动概况",
     title: "你的日常活动量如何？",
     description:
       "把工作、通勤和锻炼合在一起看。即使每周有几次运动，大部分时间坐着也可以选轻度活动。",
@@ -236,6 +267,92 @@ export const steps: StepDefinition[] = [
     ],
   },
 ];
+export const extendedSteps: StepDefinition[] = [
+  ...steps,
+  {
+    key: "waist",
+    field: "waistCm",
+    eyebrow: "身体围度",
+    title: "你的腰围是多少？",
+    description:
+      "找到最下侧肋骨和髋骨上缘，在两者中点水平绕一圈，自然呼气后读数。没有软尺可以跳过。",
+    unit: "cm",
+    min: 35,
+    max: 220,
+    placeholder: "例如 82",
+    optional: true,
+  },
+  {
+    key: "moderate",
+    field: "moderateMinutes",
+    eyebrow: "过去 7 天 · 有氧活动",
+    title: "中等强度活动有多久？",
+    description:
+      "算上快走、平路骑行等能说话但难唱歌的活动。只填过去 7 天的总分钟数，没有请填 0。",
+    unit: "分钟",
+    min: 0,
+    max: 10080,
+    placeholder: "例如 90",
+    optional: true,
+    integer: true,
+  },
+  {
+    key: "vigorous",
+    field: "vigorousMinutes",
+    eyebrow: "过去 7 天 · 有氧活动",
+    title: "高强度活动有多久？",
+    description:
+      "例如跑步、快速游泳，费力到说几个字就要换气。不要重复计算上一题的时间，没有请填 0。",
+    unit: "分钟",
+    min: 0,
+    max: 10080,
+    placeholder: "例如 20",
+    optional: true,
+    integer: true,
+  },
+  {
+    key: "strength",
+    field: "strengthDays",
+    eyebrow: "过去 7 天 · 肌肉训练",
+    title: "有几天做了力量训练？",
+    description:
+      "回想涉及主要肌群的抗阻训练，如深蹲、俯卧撑或哑铃练习。同一天练多次只计一天。",
+    unit: "天",
+    min: 0,
+    max: 7,
+    placeholder: "例如 2",
+    optional: true,
+    integer: true,
+  },
+  {
+    key: "sitting",
+    field: "sittingHours",
+    eyebrow: "日常节奏 · 清醒时",
+    title: "每天大约坐多久？",
+    description:
+      "回想过去一周，合计办公、上课、乘车和看屏幕等坐着的时间，填写日均小时数，不含睡眠。",
+    unit: "小时",
+    min: 0,
+    max: 24,
+    placeholder: "例如 8.5",
+    optional: true,
+  },
+  {
+    key: "sleep",
+    field: "sleepHours",
+    eyebrow: "日常节奏 · 休息",
+    title: "每天大约睡多久？",
+    description:
+      "过去一周每 24 小时平均实际睡了多久？包括午睡，不含醒着躺在床上的时间。",
+    unit: "小时",
+    min: 0,
+    max: 24,
+    placeholder: "例如 7.5",
+    optional: true,
+  },
+];
+export const stepsFor = (version = 1) =>
+  version === 2 ? extendedSteps : steps;
 export const versionSchema = z.number().int().min(0).max(2_147_483_646);
 export const submitSchema = z
   .object({ expectedVersion: versionSchema })
@@ -255,7 +372,8 @@ export function stepSchema(step: StepDefinition) {
     })
     .strict();
 }
-export function progress(answers: DraftAnswers) {
+export function progress(answers: DraftAnswers, version = 1) {
+  const steps = stepsFor(version);
   const completedSteps = steps
     .filter((s) => fields[s.field].safeParse(answers[s.field]).success)
     .map((s) => s.key);
@@ -266,7 +384,8 @@ export function progress(answers: DraftAnswers) {
   };
 }
 export function answerLabel(field: Field, value: unknown): string {
-  const step = steps.find((s) => s.field === field)!;
+  const step = extendedSteps.find((s) => s.field === field)!;
+  if (value === null) return "已跳过";
   return (
     step.options?.find((o) => o.value === value)?.label ??
     `${value ?? "未填写"}${value == null ? "" : ` ${step.unit ?? ""}`}`
@@ -290,6 +409,7 @@ export const checkSchema = z
   .strict();
 
 export type AssessmentDTO = {
+  schemaVersion?: number;
   sessionMinutes?: TimeLimit;
   id: string;
   status: "draft" | "submitted";

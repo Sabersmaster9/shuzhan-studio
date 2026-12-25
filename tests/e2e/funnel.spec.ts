@@ -38,7 +38,26 @@ test("complete funnel survives interruption and unlocks after a demo payment", a
   await resumed.getByRole("radio", { name: /偶尔动一动/ }).click();
   await resumed.getByRole("button", { name: "保存并继续" }).click();
   await resumed.getByRole("radio", { name: /轻度活动/ }).click();
-  await resumed.getByRole("button", { name: "检查我的答案" }).click();
+  await resumed.getByRole("button", { name: "保存并继续" }).click();
+  for (const [step, value] of [
+    ["waist", "84"],
+    ["moderate", "90"],
+    ["vigorous", "15"],
+    ["strength", "1"],
+    ["sitting", "8.5"],
+    ["sleep", "6.5"],
+  ]) {
+    await expect(resumed).toHaveURL(new RegExp("quiz/" + step + "$"));
+    await resumed
+      .locator(".step-illustration img")
+      .evaluate((el: HTMLImageElement) => el.decode());
+    await resumed.getByRole("spinbutton").fill(value);
+    await resumed
+      .getByRole("button", {
+        name: step === "sleep" ? "检查我的答案" : "保存并继续",
+      })
+      .click();
+  }
   await resumed.getByRole("button", { name: "生成我的免费报告" }).click();
   await expect(
     resumed.getByText("免费健康摘要", { exact: true }),
@@ -49,6 +68,7 @@ test("complete funnel survives interruption and unlocks after a demo payment", a
     await context.request.get(`/api/v1/assessments/${id}/result`)
   ).json();
   expect(preview).not.toHaveProperty("details");
+  await expect(resumed.locator(".body-report")).toHaveCount(0);
   await resumed.reload();
   await expect(
     resumed.getByText("免费健康摘要", { exact: true }),
@@ -59,6 +79,13 @@ test("complete funnel survives interruption and unlocks after a demo payment", a
     resumed.getByText("完整报告已解锁", { exact: true }),
   ).toBeVisible();
   await expect(resumed.getByText("1660", { exact: true })).toBeVisible();
+  await expect(resumed.locator(".body-report")).toContainText("120 分钟");
+  await expect(resumed.locator(".body-report")).toContainText("0.509");
+  await resumed.getByRole("button", { name: "调整减半" }).click();
+  await expect(resumed.locator(".trend-controls")).toContainText(
+    "两年内未达目标",
+  );
+  await resumed.getByRole("button", { name: "本次调整" }).click();
   await expect(
     resumed.getByRole("img", { name: /体重估算曲线/ }),
   ).toBeVisible();
@@ -172,7 +199,18 @@ for (const [goalLabel, feedback] of [
     await page.getByRole("radio", { name: /偶尔动一动/ }).click();
     await page.getByRole("button", { name: "保存并继续" }).click();
     await page.getByRole("radio", { name: /轻度活动/ }).click();
-    await page.getByRole("button", { name: "检查我的答案" }).click();
+    await page.getByRole("button", { name: "保存并继续" }).click();
+    for (const step of [
+      "waist",
+      "moderate",
+      "vigorous",
+      "strength",
+      "sitting",
+      "sleep",
+    ]) {
+      await expect(page).toHaveURL(new RegExp("quiz/" + step + "$"));
+      await page.getByRole("button", { name: "暂时跳过" }).click();
+    }
     await page.getByRole("button", { name: "生成我的免费报告" }).click();
     await expect(page.getByText("免费健康摘要", { exact: true })).toBeVisible();
     await expect(
@@ -346,7 +384,12 @@ test("example is reversible and isolated from the assessment", async ({
   await page.getByRole("button", { name: /第 2 天，休息/ }).click();
   await expect(page.getByRole("button", { name: "标记完成" })).toHaveCount(0);
   await page.getByRole("slider").press("End");
-  await expect(page.locator(".scrub output")).toContainText("150 天后");
+  await expect(page.locator(".scrub output")).toContainText("278 天后");
+  await expect(page.locator(".same-day")).toContainText("67.5");
+  await page.getByRole("button", { name: "调整减半" }).click();
+  await page.getByRole("slider").press("End");
+  await expect(page.locator(".same-day")).toContainText("停止推演");
+  await expect(page.locator(".scrub output")).toContainText("730 天后");
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".paper-week article")).toHaveCount(3);
   await expect(page.locator(".paper-week")).toBeVisible();

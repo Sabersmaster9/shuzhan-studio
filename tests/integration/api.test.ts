@@ -116,7 +116,7 @@ describe("HTTP persistence against real PostgreSQL", () => {
       });
       expect(stored.report).toMatchObject({
         suggestedKcal: 1660,
-        estimatedDays: 150,
+        estimatedDays: 278,
       });
     },
   );
@@ -660,7 +660,7 @@ describe("versioned first week practice", () => {
     expect(full.details).toMatchObject({
       weeklyMinutes: 30,
       suggestedKcal: 1660,
-      estimatedDays: 150,
+      estimatedDays: 278,
       practice: { version: "week-v1", limit: 10 },
     });
     expect(full.details.checkins).toHaveLength(3);
@@ -743,15 +743,34 @@ describe("versioned first week practice", () => {
     const stored = await db.assessmentResult.findUniqueOrThrow({ where });
     const old = { ...(stored.report as Record<string, unknown>) };
     delete old.practice;
+    delete old.profile;
+    delete old.comparison;
+    delete old.pace;
+    old.estimatedDays = 150;
+    old.targetDate = "2026-05-31";
+    old.curve = [
+      { date: "2026-01-01", weightKg: 70 },
+      { date: old.targetDate, weightKg: 65 },
+    ];
     await db.practiceCheck.deleteMany({ where });
     await db.assessmentResult.update({
       where,
-      data: { report: JSON.parse(JSON.stringify(old)) },
+      data: {
+        algorithmVersion: "mifflin-dynamic-demo-v2",
+        report: JSON.parse(JSON.stringify(old)),
+      },
     });
     await c.request("/pay", "POST", payBody(a.id));
     const dto = await (
       await c.request(`/api/v1/assessments/${a.id}/result`)
     ).json();
+    expect(dto.details).toMatchObject({
+      algorithmVersion: "mifflin-dynamic-demo-v2",
+      estimatedDays: 150,
+      targetDate: old.targetDate,
+      curve: old.curve,
+    });
+    expect(dto.details).not.toHaveProperty("comparison");
     expect(dto.details).not.toHaveProperty("practice");
     expect(dto.summary).not.toHaveProperty("firstPractice");
     expect(dto.details.weeklyMinutes).toBe(60);
@@ -797,5 +816,97 @@ describe("report history", () => {
     expect(older.items).toHaveLength(1);
     expect(older.items[0].id).toBe(ordered[5]);
     expect((await (await c.request(list)).json()).items[0].id).toBe(added.id);
+  });
+});
+
+describe("extended questionnaire persistence", () => {
+  it("restores skips and zeroes, enforces completeness at both layers and freezes computed profile", async () => {
+    const c = await client();
+    const root = "/api/v1/assessments";
+    const start = await (
+      await c.request(root, "POST", { schemaVersion: 2 })
+    ).json();
+    const a = await filled(c);
+    expect(a.id).toBe(start.id);
+    expect(a.nextStep).toBe("waist");
+    const path = root + "/" + a.id;
+    const submit = (expectedVersion: number) =>
+      c.request(path + "/submit", "POST", { expectedVersion });
+    const save = (step: string, data: object, expectedVersion: number) =>
+      c.request(path + "/steps/" + step, "PUT", { expectedVersion, data });
+    expect((await submit(8)).status).toBe(422);
+    for (const profile of [
+      { waistCm: "89" },
+      { strengthDays: 9 },
+      { sleepHours: 23.53 },
+      { bogus: true },
+    ]) {
+      await expect(
+        db.assessment.update({ where: { id: a.id }, data: { profile } }),
+      ).rejects.toThrow();
+    }
+    await expect(
+      db.assessment.update({
+        where: { id: a.id },
+        data: { status: "submitted", submittedAt: new Date() },
+      }),
+    ).rejects.toThrow();
+    expect(
+      (await save("waist", { waistCm: 84, sleepHours: 8 }, 8)).status,
+    ).toBe(422);
+    expect((await save("waist", { waistCm: null }, 8)).status).toBe(200);
+    expect(
+      (await (await save("waist", { waistCm: null }, 8)).json()).version,
+    ).toBe(9);
+    expect((await save("waist", { waistCm: 84 }, 8)).status).toBe(409);
+    await save("moderate", { moderateMinutes: 0 }, 9);
+    const restored = (await (await c.request("/api/v1/me")).json()).draft;
+    expect(restored.answers).toMatchObject({
+      waistCm: null,
+      moderateMinutes: 0,
+    });
+    expect(restored.nextStep).toBe("vigorous");
+    await save("vigorous", { vigorousMinutes: 75 }, 10);
+    await save("strength", { strengthDays: 2 }, 11);
+    await save("sitting", { sittingHours: 17 }, 12);
+    await save("sleep", { sleepHours: 8 }, 13);
+    expect((await submit(14)).status).toBe(422);
+    expect(
+      await db.assessmentResult.count({ where: { assessmentId: a.id } }),
+    ).toBe(0);
+    await save("sitting", { sittingHours: 9 }, 14);
+    expect((await submit(15)).status).toBe(200);
+    const preview = await (await c.request(path + "/result")).json();
+    expect(JSON.stringify(preview)).not.toMatch(
+      /habits-v1|moderateMinutes|firstKg|comparison/,
+    );
+    await c.request("/pay", "POST", payBody(a.id));
+    const dto = await (await c.request(path + "/result")).json();
+    expect(dto.details.profile.recorded).toBe(5);
+    expect(dto.details.profile.items[1].value).toBe("150 分钟");
+    const stored = await db.assessmentResult.findUniqueOrThrow({
+      where: { assessmentId: a.id },
+    });
+    expect(stored.inputSnapshot).toMatchObject({
+      waistCm: null,
+      sittingHours: 9,
+    });
+    expect(stored.report).toMatchObject({ profile: dto.details.profile });
+  });
+  it("keeps existing eight-step drafts accessible and disallows hidden profile writes", async () => {
+    const c = await client(),
+      a = await draft(c);
+    const resumed = await (
+      await c.request("/api/v1/assessments", "POST", { schemaVersion: 2 })
+    ).json();
+    expect(resumed.id).toBe(a.id);
+    expect(
+      (
+        await c.request(`/api/v1/assessments/${a.id}/steps/waist`, "PUT", {
+          data: { waistCm: 84 },
+          expectedVersion: 0,
+        })
+      ).status,
+    ).toBe(409);
   });
 });

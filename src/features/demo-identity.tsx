@@ -28,7 +28,7 @@ export function DemoIdentitySwitch() {
       session.invalidate();
       const draft = await api<AssessmentDTO>("/api/v1/assessments", {
         method: "POST",
-        data: {},
+        data: { schemaVersion: 2 },
       });
       session.remember(identity.sessionId, draft);
       router.push(
