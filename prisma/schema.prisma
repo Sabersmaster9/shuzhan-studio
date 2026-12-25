@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
+  provider = "postgresql"
 }
 
 enum AssessmentStatus {
@@ -48,6 +48,7 @@ model User {
   assessments   Assessment[]
   subscription  Subscription?
   paymentEvents PaymentEvent[]
+
   @@map("users")
 }
 
@@ -59,32 +60,36 @@ model Session {
   expiresAt DateTime  @db.Timestamptz(3)
   revokedAt DateTime? @db.Timestamptz(3)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
 }
 
 model Assessment {
-  id            String           @id @default(uuid()) @db.Uuid
-  userId        String           @db.Uuid
-  status        AssessmentStatus @default(draft)
-  version       Int              @default(0)
-  schemaVersion Int              @default(1)
-  goal          Goal?
-  sex           Sex?
-  age           Int?
-  heightCm      Decimal?         @db.Decimal(5, 1)
-  weightKg      Decimal?         @db.Decimal(5, 1)
-  targetKg      Decimal?         @db.Decimal(5, 1)
-  exercise      Exercise?
-  activity      Activity?
-  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime         @updatedAt @db.Timestamptz(3)
-  submittedAt   DateTime?        @db.Timestamptz(3)
-  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  result        AssessmentResult?
-  paymentEvents PaymentEvent[]
+  id             String            @id @default(uuid()) @db.Uuid
+  userId         String            @db.Uuid
+  status         AssessmentStatus  @default(draft)
+  version        Int               @default(0)
+  schemaVersion  Int               @default(1)
+  goal           Goal?
+  sex            Sex?
+  age            Int?
+  heightCm       Decimal?          @db.Decimal(5, 1)
+  weightKg       Decimal?          @db.Decimal(5, 1)
+  targetKg       Decimal?          @db.Decimal(5, 1)
+  sessionMinutes Int?              @db.SmallInt
+  exercise       Exercise?
+  activity       Activity?
+  createdAt      DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(3)
+  submittedAt    DateTime?         @db.Timestamptz(3)
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  result         AssessmentResult?
+  paymentEvents  PaymentEvent[]
+
   @@index([userId, createdAt])
+  @@index([userId, status, submittedAt, id], map: "assessment_history_idx")
   @@map("assessments")
 }
 
@@ -97,6 +102,9 @@ model AssessmentResult {
   report           Json
   computedAt       DateTime   @default(now()) @db.Timestamptz(3)
   assessment       Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  checkins PracticeCheck[]
+
   @@map("assessment_results")
 }
 
@@ -108,6 +116,7 @@ model Subscription {
   currentPeriodStart DateTime           @db.Timestamptz(3)
   currentPeriodEnd   DateTime           @db.Timestamptz(3)
   user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@map("subscriptions")
 }
 
@@ -122,6 +131,18 @@ model PaymentEvent {
   createdAt          DateTime   @default(now()) @db.Timestamptz(3)
   user               User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   assessment         Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
   @@index([userId, createdAt])
   @@map("payment_events")
+}
+
+model PracticeCheck {
+  assessmentId String           @db.Uuid
+  day          Int              @db.SmallInt
+  completedAt  DateTime?        @db.Timestamptz(3)
+  version      Int              @default(0)
+  result       AssessmentResult @relation(fields: [assessmentId], references: [assessmentId], onDelete: Cascade)
+
+  @@id([assessmentId, day])
+  @@map("practice_checks")
 }

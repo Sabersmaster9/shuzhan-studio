@@ -3,9 +3,11 @@ import { z } from "zod";
 import {
   assessmentDTO,
   getResult,
+  reportHistory,
   me,
   ownedAssessment,
   saveStep,
+  setPracticeCheck,
   startAssessment,
   submitAssessment,
 } from "@/server/assessment-service";
@@ -64,6 +66,11 @@ async function route(request: NextRequest, context: Context) {
     if (resource === "me" && path.length === 1 && method === "GET")
       return json(await me(session.userId, session.id));
     if (resource === "assessments") {
+      if (path.length === 1 && method === "GET") {
+        const before = request.nextUrl.searchParams.getAll("before");
+        z.array(z.uuid()).max(1).parse(before);
+        return json(await reportHistory(session.userId, before[0]));
+      }
       if (path.length === 1 && method === "POST") {
         z.object({})
           .strict()
@@ -81,6 +88,16 @@ async function route(request: NextRequest, context: Context) {
       )
         return json(
           await saveStep(session.userId, id, step, await body(request)),
+        );
+      if (
+        id &&
+        action === "practice" &&
+        step &&
+        path.length === 4 &&
+        method === "PUT"
+      )
+        return json(
+          await setPracticeCheck(session.userId, id, step, await body(request)),
         );
       if (id && action === "submit" && path.length === 3 && method === "POST")
         return json(

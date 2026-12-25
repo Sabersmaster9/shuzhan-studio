@@ -116,3 +116,24 @@ curl -sS -b cookies.txt "$BASE/api/v1/assessments/$ASSESSMENT/result" | jq .
 ```
 
 存活检查：`GET /api/health`，返回服务名与 ok，不暴露连接字符串或数据库结构。
+
+## v4 可选时间和练习
+
+必答项仍为原有八项。确认页可调用 `PUT /api/v1/assessments/:id/steps/time`，请求示例为 `{"expectedVersion":8,"data":{"sessionMinutes":10}}`。仅允许 10、20、30，或明确传 null 清除上限。和其他答案共用草稿版本，但不占用 completedSteps。恢复时，有值才返回顶层 sessionMinutes。提交时使用保存后返回的最新 version。
+
+当报告含 week-v1 计划时，免费 summary 增加 firstPractice，只含 title、minutes（第一天总时段）和 cue（一个动作的提示）。会员 details 另含 activity、practice 和 checkins。practice.sessions 中 day 从 1 开始，未排练习的日子表示休息。每次由四段组成，minutes 包含休息，不能当成中高强度运动量。没有计划的旧快照不补字段、不重算。
+
+`PUT /api/v1/assessments/:id/practice/:day` 写入期望状态，要求有效会话和订阅。请求 `{"expectedVersion":0,"completed":true}`，返回 `{"day":1,"version":1,"completedAt":"2026-12-25T10:00:00.000Z"}`。再次发送相同请求会返回现有结果。撤销请发送 `{"expectedVersion":1,"completed":false}`，成功后 version 为 2，completedAt 为 null。禁止客户端指定完成时间。每天的版本独立，和测评版本分开。
+
+| 情况                                 | 返回                 |
+| ------------------------------------ | -------------------- |
+| 缺少有效会话                         | 401 SESSION_REQUIRED |
+| 不是本人测评                         | 404 NOT_FOUND        |
+| 本人但未解锁或已到期                 | 403 PLAN_LOCKED      |
+| 已解锁但不是练习日，或旧报告没有计划 | 404 NO_PRACTICE      |
+| 天数不在 1–7 内，或字段非法          | 422 VALIDATION_ERROR |
+| 版本过旧，且要改变当前状态           | 409 VERSION_CONFLICT |
+
+## v4 报告历史
+
+`GET /api/v1/assessments` 每页最多 5 条，返回 `{items, next}`。仅查询当前用户已提交的测评，按 submittedAt 和 id 降序排列。每项仅包含 id、submittedAt、goal、weightKg、targetKg。下一页使用 `GET /api/v1/assessments?before=<next>`。next 为 null 表示到底。无效或重复的 before 参数返回 422，找不到属于本人的已提交游标返回 404。打开某条记录仍须重新获取 result。

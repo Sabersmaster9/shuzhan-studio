@@ -5,23 +5,19 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   MoveUpRight,
-  Check,
   Clock3,
-  Sprout,
-  Activity,
+  ListChecks,
+  BookOpen,
+  ClipboardList,
+  ChartNoAxesCombined,
+  CalendarCheck2,
 } from "lucide-react";
+import Image from "next/image";
 import type { AssessmentDTO } from "@/domain/assessment";
 import { api, RequestError } from "./api";
 import { useSessionResource } from "./session-context";
 import { DemoIdentitySwitch } from "./demo-identity";
-import {
-  Shell,
-  Eyebrow,
-  Button,
-  TrustNote,
-  ErrorNotice,
-  StudioIllustration,
-} from "./ui";
+import { Shell, Eyebrow, Button, TrustNote, ErrorNotice } from "./ui";
 
 export function Home() {
   const router = useRouter();
@@ -69,37 +65,44 @@ export function Home() {
   }
   return (
     <Shell>
-      <section className="hero wrap">
-        <div className="hero-copy">
-          <Eyebrow>YOUR SPACE TO FEEL GOOD</Eyebrow>
+      <section className="cover wrap">
+        <div className="cover-copy">
+          <Eyebrow>居家轻运动测评</Eyebrow>
           <h1>
             舒展身体，
             <br />
-            也舒展<span className="text-accent">生活。</span>
+            也舒展<span>生活</span>。
           </h1>
-          <p className="hero-description">
-            从了解自己开始，找到适合你的
-            <br className="desktop-only" />
-            居家轻运动节奏。每一点改变，都可以很温柔。
+          <p className="cover-desc">
+            从你的运动习惯和空闲时间出发，
+            <br />
+            找到这周可以坚持的居家练习。
           </p>
-          <div className="hero-meta">
+          <div className="cover-meta">
             <span>
-              <Clock3 size={15} />约 2 分钟
+              <Clock3 />约 2 分钟
             </span>
             <span>
-              <Check size={15} />8 个简单问题
+              <ListChecks />8 个问题
             </span>
-            <span>免费测评</span>
+            <span>免费摘要</span>
           </div>
-          <Button busy={busy} busyLabel="正在准备测评…" onClick={start}>
-            {!ready
-              ? "开始 / 继续测评"
-              : me?.draft
-                ? "继续我的测评"
-                : "找到我的舒展节奏"}
-            <ArrowRight size={19} />
-          </Button>
-          <TrustNote />
+          <div className="cover-actions">
+            <Button busy={busy} busyLabel="正在准备测评…" onClick={start}>
+              {!ready
+                ? "开始 / 继续测评"
+                : me?.draft
+                  ? "继续我的测评"
+                  : "找到我的舒展节奏"}
+              <ArrowRight size={19} />
+            </Button>
+
+            <Link className="sample-link" href="/sample">
+              <BookOpen size={17} />
+              先看报告示例
+            </Link>
+          </div>
+          <TrustNote>无需注册 · 分步保存 · 模拟解锁不扣费</TrustNote>
           {me?.subscription.active && (
             <p className="membership-note">
               当前浏览器已有有效的 30
@@ -107,12 +110,17 @@ export function Home() {
             </p>
           )}
           {me?.latestReportId && (
-            <Link
-              className="previous-report"
-              href={`/results/${me.latestReportId}`}
-            >
-              查看上次的报告 <MoveUpRight size={14} />
-            </Link>
+            <div className="history-links">
+              <Link
+                className="previous-report"
+                href={`/results/${me.latestReportId}`}
+              >
+                查看上次的报告 <MoveUpRight size={14} />
+              </Link>
+              <Link className="previous-report" href="/history">
+                全部历史报告
+              </Link>
+            </div>
           )}
           <ErrorNotice
             error={
@@ -123,80 +131,44 @@ export function Home() {
                 : sessionError)
             }
           />
-          <div className="hero-bottom">
-            <span className="little-line" />
-            <p>
-              不急着成为谁。
-              <br />
-              <strong>先好好感受，此刻的自己。</strong>
-            </p>
-          </div>
         </div>
-        <div className="hero-art">
-          <span className="art-index">
-            A LITTLE MOVEMENT.
-            <br />A LITTLE MORE YOU.
-          </span>
-          <StudioIllustration />
-          <div className="floating-note note-top">
-            <span className="round-icon">
-              <Sprout size={20} />
-            </span>
-            <div>
-              <strong>从适合你的起点出发</strong>
-              <small>认识身体，也尊重身体</small>
-            </div>
-          </div>
-          <div className="floating-note note-bottom">
-            <Activity size={25} strokeWidth={1.3} />
-            <div>
-              <small>温和 · 有序 · 可持续</small>
-              <strong>找到自己的节奏</strong>
-            </div>
-            <span className="note-dot" />
-          </div>
-          <span className="art-caption">BREATHE IN. STRETCH OUT.</span>
+        <div className="cover-art">
+          <Image
+            src="/studio.webp"
+            width={1254}
+            height={1254}
+            alt="湖畔晨光中，一位女性坐在垫上侧身伸展"
+            decoding="sync"
+            priority
+            unoptimized
+          />
         </div>
       </section>
-      <section className="intro-strip">
+      <section className="journey" aria-label="测评流程">
         <div className="wrap">
-          <span className="strip-label">为自己，留一点空间</span>
-          <span>了解身体</span>
-          <i /> <span>设定温和目标</span>
-          <i />
-          <span>发现日常的可能</span>
-        </div>
-      </section>
-      <section className="wrap how-section">
-        <div>
-          <Eyebrow>SMALL STEPS, REAL CARE</Eyebrow>
-          <h2>
-            一份更了解你的<span className="text-accent">开始。</span>
-          </h2>
-          <p>简单的几个步骤，把期待变成清晰的方向。</p>
-        </div>
-        <div className="how-grid">
           {[
-            [
-              "01",
-              "聊聊你的日常",
-              "回答关于身体和运动习惯的小问题。每一步都会保存，随时可以回来。",
-            ],
-            [
-              "02",
-              "认识此刻的身体",
-              "免费查看 BMI 和目标摘要。用清楚的数据认识起点，不用标签定义自己。",
-            ],
-            [
-              "03",
-              "看见下一步",
-              "可通过模拟支付解锁完整报告，查看热量估算、目标趋势与轻运动建议。",
-            ],
-          ].map(([n, title, copy]) => (
-            <article key={n}>
-              <span className="step-num">{n}</span>
-              <h3>{title}</h3>
-              <p>{copy}</p>
+            {
+              Icon: ClipboardList,
+              name: "记录日常",
+              copy: "随时离开，回来接着填",
+            },
+            {
+              Icon: ChartNoAxesCombined,
+              name: "读懂身体数据",
+              copy: "免费查看 BMI、目标和第一个动作",
+            },
+            {
+              Icon: CalendarCheck2,
+              name: "安排第一周",
+              copy: "解锁分段练习和每日打卡",
+            },
+          ].map(({ Icon, name, copy }) => (
+            <article key={name}>
+              <Icon strokeWidth={1.45} />
+              <div>
+                <h2>{name}</h2>
+                <p>{copy}</p>
+              </div>
             </article>
           ))}
         </div>

@@ -77,8 +77,8 @@ export const steps: StepDefinition[] = [
     key: "goal",
     field: "goal",
     eyebrow: "从你的期待开始",
-    title: "这一次，你想有什么改变？",
-    description: "目标没有标准答案。找到适合自己的节奏，就从这里开始。",
+    title: "你最想改变什么？",
+    description: "目标决定练习重点。下一步还可以单独设定体重。",
     options: [
       {
         value: "lose",
@@ -172,7 +172,8 @@ export const steps: StepDefinition[] = [
     field: "exercise",
     eyebrow: "找到适合的节奏",
     title: "你通常每周运动几次？",
-    description: "散步之外的有意识锻炼都算，例如普拉提、跑步或力量训练。",
+    description:
+      "回想最近 4 周，算上专门安排的快走、普拉提或力量训练。按平均每周次数选择。",
     options: [
       {
         value: "rarely",
@@ -206,7 +207,7 @@ export const steps: StepDefinition[] = [
     eyebrow: "最后一个小问题",
     title: "你的日常活动量如何？",
     description:
-      "考虑工作、通勤与运动的整体活动量。这一项用于估算每日能量消耗。",
+      "把工作、通勤和锻炼合在一起看。即使每周有几次运动，大部分时间坐着也可以选轻度活动。",
     options: [
       {
         value: "sedentary",
@@ -272,7 +273,24 @@ export function answerLabel(field: Field, value: unknown): string {
   );
 }
 
+export const timeSchema = z.union([
+  z.literal(10),
+  z.literal(20),
+  z.literal(30),
+]);
+export type TimeLimit = z.infer<typeof timeSchema>;
+export const preferenceSchema = z
+  .object({
+    expectedVersion: versionSchema,
+    data: z.object({ sessionMinutes: timeSchema.nullable() }).strict(),
+  })
+  .strict();
+export const checkSchema = z
+  .object({ expectedVersion: versionSchema, completed: z.boolean() })
+  .strict();
+
 export type AssessmentDTO = {
+  sessionMinutes?: TimeLimit;
   id: string;
   status: "draft" | "submitted";
   version: number;

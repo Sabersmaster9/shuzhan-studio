@@ -2,19 +2,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  Check,
-  CheckCheck,
-  PencilLine,
-  MessageCircle,
-} from "lucide-react";
+import { ArrowRight, Check, PencilLine, MessageCircle } from "lucide-react";
 import {
   steps,
   fields,
   answerSchema,
   answerLabel,
   type AssessmentDTO,
+  type TimeLimit,
   type StepDefinition,
 } from "@/domain/assessment";
 import { api, RequestError } from "./api";
@@ -92,8 +87,11 @@ function QuizForm({
 }) {
   const router = useRouter();
   const { updateDraft, invalidate } = useSessionResource();
+  const reviewing = initial.completedSteps.length === steps.length;
   const nextPath =
-    index === steps.length - 1 ? "/review" : `/quiz/${steps[index + 1].key}`;
+    reviewing || index === steps.length - 1
+      ? "/review"
+      : `/quiz/${steps[index + 1].key}`;
   useEffect(() => {
     router.prefetch(nextPath);
   }, [router, nextPath]);
@@ -174,8 +172,16 @@ function QuizForm({
   return (
     <div className="quiz-wrap">
       <div className="quiz-progress">
-        <BackLink href={index === 0 ? "/" : `/quiz/${steps[index - 1].key}`}>
-          上一步
+        <BackLink
+          href={
+            reviewing
+              ? "/review"
+              : index === 0
+                ? "/"
+                : `/quiz/${steps[index - 1].key}`
+          }
+        >
+          {reviewing ? "返回确认" : "上一步"}
         </BackLink>
         <span>
           了解自己 <b>{String(index + 1).padStart(2, "0")}</b> / 08
@@ -206,7 +212,35 @@ function QuizForm({
                 key={o.value}
                 type="button"
                 role="radio"
+                tabIndex={
+                  (value ? value === o.value : o === step.options?.[0]) ? 0 : -1
+                }
+                disabled={busy}
                 aria-checked={value === o.value}
+                onKeyDown={(event) => {
+                  const offset = {
+                    ArrowDown: 1,
+                    ArrowRight: 1,
+                    ArrowUp: -1,
+                    ArrowLeft: -1,
+                  }[event.key];
+                  if (!offset) return;
+                  event.preventDefault();
+                  const options = Array.from(
+                    event.currentTarget.parentElement!.querySelectorAll(
+                      "button",
+                    ),
+                  );
+                  const next =
+                    options[
+                      (options.indexOf(event.currentTarget) +
+                        offset +
+                        options.length) %
+                        options.length
+                    ];
+                  next.focus();
+                  next.click();
+                }}
                 className={`option ${value === o.value ? "selected" : ""}`}
                 onClick={() => {
                   setValue(o.value);
@@ -233,6 +267,7 @@ function QuizForm({
             </label>
             <div className={`number-box ${validation ? "invalid" : ""}`}>
               <input
+                disabled={busy}
                 id={step.field}
                 name={step.field}
                 type="number"
@@ -257,15 +292,17 @@ function QuizForm({
               {step.field !== "age" && "，最多一位小数"}
             </p>
             {step.field === "targetKg" &&
-              assessment.answers.goal === "maintain" && (
+              assessment.answers.weightKg !== undefined && (
                 <button
                   type="button"
                   className="text-button"
-                  onClick={() =>
-                    setValue(String(assessment.answers.weightKg ?? ""))
-                  }
+                  disabled={busy}
+                  onClick={() => {
+                    setValidation("");
+                    setValue(String(assessment.answers.weightKg));
+                  }}
                 >
-                  使用当前体重
+                  保持当前体重 · {assessment.answers.weightKg} kg
                 </button>
               )}
           </div>
@@ -313,11 +350,14 @@ function QuizForm({
         )}
         <div className="quiz-actions">
           <Button type="submit" busy={busy} busyLabel="正在保存…">
-            {index === steps.length - 1 ? "检查我的答案" : "保存并继续"}
+            {reviewing
+              ? "保存并返回确认"
+              : index === steps.length - 1
+                ? "检查我的答案"
+                : "保存并继续"}
             <ArrowRight size={18} />
           </Button>
           <TrustNote>
-            <CheckCheck size={14} />
             {assessment.completedSteps.length
               ? "先前答案已保存，继续后保存本步"
               : "继续后自动保存，随时可以回来"}
@@ -329,10 +369,38 @@ function QuizForm({
   );
 }
 export function Review() {
-  const { data, error, retry, submitted } = useSessionResource();
+  const { data, error, retry, submitted, updateDraft } = useSessionResource();
+  const [savingTime, setSavingTime] = useState(false);
+  const valid = answerSchema.safeParse(data?.draft?.answers);
+  const targetIssue = valid.success
+    ? undefined
+    : valid.error.issues.find((i) => i.code === "custom")?.message;
   const [busy, setBusy] = useState(false),
     [submitError, setSubmitError] = useState<unknown>();
   const router = useRouter();
+  async function saveTime(minutes: TimeLimit | null) {
+    if (!data?.draft || busy || savingTime) return;
+    setSavingTime(true);
+    setSubmitError(undefined);
+    try {
+      updateDraft(
+        await api<AssessmentDTO>(
+          `/api/v1/assessments/${data.draft.id}/steps/time`,
+          {
+            method: "PUT",
+            data: {
+              expectedVersion: data.draft.version,
+              data: { sessionMinutes: minutes },
+            },
+          },
+        ),
+      );
+    } catch (e) {
+      setSubmitError(e);
+    } finally {
+      setSavingTime(false);
+    }
+  }
   async function submit() {
     if (!data?.draft) return;
     setBusy(true);
@@ -369,15 +437,13 @@ export function Review() {
         </div>
       ) : (
         <div className="review-wrap">
-          <BackLink href="/quiz/activity">返回测评</BackLink>
+          <BackLink href="/">返回首页</BackLink>
           <StepIllustration scene="review" sex={data.draft.answers.sex} />
           <Eyebrow>ONE MOMENT FOR YOURSELF</Eyebrow>
           <h1>
-            来，认识一下<span className="text-accent">此刻的你。</span>
+            确认你的<span className="text-accent">练习起点</span>
           </h1>
-          <p className="lead">
-            确认下面的信息，我们将据此生成你的健康测评报告。
-          </p>
+          <p className="lead">点任意一行即可修改，保存后直接回到这里。</p>
           <div className="answer-list">
             {steps.map((s) => (
               <Link key={s.key} href={`/quiz/${s.key}`}>
@@ -402,6 +468,36 @@ export function Review() {
               </Link>
             ))}
           </div>
+          <fieldset className="time-picker" disabled={busy || savingTime}>
+            <legend>
+              一次能留出多久？ <small>选填</small>
+            </legend>
+            <div>
+              {([null, 10, 20, 30] as const).map((n) => (
+                <button
+                  key={n ?? 0}
+                  aria-pressed={(data.draft?.sessionMinutes ?? null) === n}
+                  onClick={() => saveTime(n)}
+                >
+                  {n ? n + " 分钟" : "随习惯"}
+                </button>
+              ))}
+            </div>
+            <p role="status">
+              {savingTime
+                ? "正在保存…"
+                : data.draft.sessionMinutes
+                  ? "已保存 · 每次最多 " +
+                    data.draft.sessionMinutes +
+                    " 分钟，时间紧就缩短练习。"
+                  : "按运动频率安排。这里的选择只影响练习时长，不改变热量估算。"}
+            </p>
+          </fieldset>
+          {targetIssue && (
+            <p className="validation" role="alert">
+              {targetIssue} <Link href="/quiz/target">修改目标体重 →</Link>
+            </p>
+          )}
           <ErrorNotice
             error={submitError}
             retry={() => {
@@ -414,8 +510,16 @@ export function Review() {
               补齐未完成的信息 <ArrowRight size={18} />
             </Link>
           ) : (
-            <Button busy={busy} busyLabel="正在生成报告…" onClick={submit}>
-              生成我的免费报告 <ArrowRight size={18} />
+            <Button
+              busy={busy}
+              disabled={savingTime || !!targetIssue || !!submitError}
+              busyLabel="正在生成报告…"
+              onClick={submit}
+            >
+              {data.subscription.active
+                ? "生成我的完整报告"
+                : "生成我的免费报告"}{" "}
+              <ArrowRight size={18} />
             </Button>
           )}
           <TrustNote>数据只用于测评估算，不构成医疗建议</TrustNote>

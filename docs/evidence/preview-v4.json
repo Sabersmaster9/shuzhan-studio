@@ -1,0 +1,28 @@
+{
+  "assessmentId": "404abcfb-90ae-4742-a67c-88d19d83aef4",
+  "computedAt": "2026-12-25T16:16:51.709Z",
+  "summary": {
+    "bmi": 25.71,
+    "bmiCategory": "overweight",
+    "goal": "lose",
+    "weightKg": 70,
+    "targetKg": 65,
+    "exercise": "sometimes",
+    "firstPractice": {
+      "title": "坐姿交替抬膝",
+      "minutes": 20,
+      "cue": "坐直，双手扶住椅面两侧。屈膝抬起一条腿，缓缓放下，换侧。每侧最多 5 次。 余下时间休息，不用反复做满。"
+    }
+  },
+  "subscription": {
+    "active": false,
+    "expiresAt": null
+  },
+  "benefits": [
+    "7 天练习表、分段指引与打卡",
+    "每日能量与摄入量估算",
+    "目标趋势与日期（模型可估算时）"
+  ],
+  "access": "preview",
+  "locked": true
+}

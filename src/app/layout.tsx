@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./studio.css";
 import { SessionProvider } from "@/features/session-context";
 
 export const metadata: Metadata = {

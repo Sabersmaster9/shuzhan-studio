@@ -224,60 +224,6 @@ h3 {
   font-size: 12px;
   line-height: 1.9;
 }
-.hero {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 36px;
-  align-items: center;
-  padding: 48px 0 55px;
-  min-height: 690px;
-}
-.hero h1 {
-  font-size: 62px;
-  line-height: 1.42;
-  letter-spacing: 1px;
-}
-.hero h1 .text-accent {
-  display: inline-block;
-  position: relative;
-}
-.hero h1 .text-accent:after {
-  content: "";
-  position: absolute;
-  height: 7px;
-  border-top: 1px solid #8e9d72;
-  border-radius: 50%;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  transform: rotate(-3deg);
-}
-.hero-description {
-  font-size: 15px;
-  line-height: 2.15;
-  color: #737c6c;
-  margin-top: 24px;
-}
-.hero-meta {
-  display: flex;
-  gap: 19px;
-  font-size: 11px;
-  margin-top: 29px;
-  margin-bottom: 20px;
-  color: #68735d;
-}
-.hero-meta > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.hero-copy > .button {
-  min-width: 285px;
-}
-.hero-copy > .trust-note {
-  justify-content: flex-start;
-  margin-top: 12px;
-}
 .previous-report {
   display: flex;
   align-items: center;
@@ -287,172 +233,6 @@ h3 {
   color: var(--green);
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-.hero-bottom {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 35px;
-  color: #909485;
-  font-size: 10px;
-  letter-spacing: 1px;
-}
-.hero-bottom strong {
-  font-weight: 400;
-  color: #7b8372;
-}
-.little-line {
-  width: 35px;
-  height: 1px;
-  background: #acb29d;
-}
-.hero-art {
-  position: relative;
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-}
-.studio-illustration {
-  width: 100%;
-  max-height: 570px;
-  display: block;
-}
-.art-index {
-  position: absolute;
-  right: 0;
-  top: 7px;
-  font-size: 8px;
-  letter-spacing: 1.7px;
-  color: #858e77;
-  line-height: 1.6;
-  text-align: right;
-}
-.art-caption {
-  position: absolute;
-  bottom: 3px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 8px;
-  letter-spacing: 2px;
-  white-space: nowrap;
-  color: #858e77;
-}
-.floating-note {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: rgba(255, 254, 249, 0.94);
-  box-shadow: 0 10px 35px #3c452b08;
-  border: 1px solid #f5f4e9;
-  border-radius: 7px;
-  padding: 14px 19px;
-  font-size: 12px;
-}
-.floating-note strong,
-.floating-note small {
-  display: block;
-}
-.floating-note strong {
-  font-size: 11px;
-  font-weight: 500;
-}
-.floating-note small {
-  font-size: 9px;
-  color: var(--muted);
-  margin-top: 3px;
-  letter-spacing: 0.5px;
-}
-.floating-note .round-icon {
-  width: 35px;
-  height: 35px;
-}
-.note-top {
-  left: 0;
-  top: 100px;
-}
-.note-bottom {
-  right: 0;
-  bottom: 65px;
-  gap: 16px;
-}
-.note-bottom > svg {
-  color: var(--green);
-}
-.note-bottom strong {
-  margin-top: 2px;
-}
-.note-dot {
-  height: 7px;
-  width: 7px;
-  border-radius: 50%;
-  background: #91a66e;
-  margin-left: 8px;
-}
-.intro-strip {
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  background: #f2f3eb;
-}
-.intro-strip > .wrap {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 22px;
-  padding-bottom: 22px;
-  font-size: 12px;
-  letter-spacing: 1px;
-}
-.strip-label {
-  color: #87917b;
-  font-size: 10px;
-}
-.intro-strip i {
-  width: 4px;
-  height: 4px;
-  background: #a6b294;
-  border-radius: 50%;
-}
-.how-section {
-  padding-top: 75px;
-  padding-bottom: 80px;
-}
-.how-section h2 {
-  font-size: 32px;
-}
-.how-section > div > p {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 10px;
-}
-.how-section .eyebrow {
-  margin-bottom: 14px;
-}
-.how-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 48px;
-  margin-top: 37px;
-}
-.how-grid article {
-  border-top: 1px solid var(--line);
-  padding-top: 20px;
-}
-.step-num {
-  font-family: var(--font-ui);
-  font-size: 14px;
-  color: #8c987c;
-}
-.how-grid h3 {
-  font-size: 17px;
-  margin: 15px 0 10px;
-}
-.how-grid p {
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 2;
 }
 .quiz-wrap {
   width: min(840px, calc(100% - 64px));
@@ -1048,56 +828,6 @@ h3 {
   margin: 60px 0;
   align-items: center;
 }
-.unlock-preview {
-  background: #f0f0e7;
-  border-radius: 12px;
-  min-height: 340px;
-  padding: 38px;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  overflow: hidden;
-}
-.unlock-preview > svg {
-  position: absolute;
-  width: 80%;
-  top: 100px;
-  opacity: 0.5;
-}
-.mini-card {
-  position: absolute;
-  top: 45px;
-  left: 35px;
-  right: 35px;
-  display: flex;
-  gap: 15px;
-}
-.mini-card span {
-  background: #dfe3d3;
-  height: 60px;
-  flex: 1;
-  border-radius: 5px;
-  opacity: 0.55;
-}
-.lock-circle {
-  width: 66px;
-  height: 66px;
-  background: #fffef9;
-  border: 1px solid #e0e3d6;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  z-index: 1;
-  box-shadow: 0 8px 18px #3d453012;
-}
-.unlock-preview > span {
-  position: absolute;
-  bottom: 30px;
-  color: #9ca48e;
-  font-size: 10px;
-}
 .unlock-copy h2 {
   font-size: 32px;
 }
@@ -1421,44 +1151,10 @@ h3 {
   .wrap {
     width: 1280px;
   }
-  .hero {
-    min-height: 740px;
-  }
-  .hero h1 {
-    font-size: 70px;
-  }
-  .studio-illustration {
-    max-height: 620px;
-  }
 }
 @media (max-width: 1000px) {
   .wrap {
     width: calc(100% - 64px);
-  }
-  .hero h1 {
-    font-size: 49px;
-  }
-  .hero {
-    min-height: 600px;
-    gap: 10px;
-  }
-  .hero-art {
-    align-self: center;
-  }
-  .note-top {
-    top: 50px;
-    left: -15px;
-  }
-  .floating-note {
-    padding: 10px 13px;
-    gap: 9px;
-  }
-  .note-bottom {
-    bottom: 45px;
-    right: -10px;
-  }
-  .hero-meta {
-    gap: 13px;
   }
   .checkout-grid {
     gap: 35px;
@@ -1471,9 +1167,6 @@ h3 {
   }
   .unlock-section {
     gap: 35px;
-  }
-  .hero-bottom {
-    margin-top: 25px;
   }
 }
 @media (max-width: 700px) {
@@ -1508,133 +1201,6 @@ h3 {
   }
   .wrap {
     width: calc(100% - 44px);
-  }
-  .hero {
-    grid-template-columns: 1fr;
-    gap: 0;
-    padding-top: 37px;
-    padding-bottom: 15px;
-    min-height: auto;
-  }
-  .hero-copy > .eyebrow {
-    font-size: 8px;
-    letter-spacing: 1.5px;
-    margin-bottom: 20px;
-  }
-  .hero h1 {
-    font-size: 43px;
-    line-height: 1.4;
-  }
-  .hero-description {
-    font-size: 13px;
-    line-height: 2;
-    margin-top: 18px;
-  }
-  .hero-meta {
-    font-size: 10px;
-    margin-top: 20px;
-    margin-bottom: 15px;
-    gap: 18px;
-  }
-  .hero-copy > .button {
-    width: 100%;
-    min-height: 52px;
-  }
-  .hero-copy > .trust-note {
-    justify-content: center;
-    font-size: 12px;
-  }
-  .hero-bottom {
-    display: none;
-  }
-  .hero-art {
-    min-height: 360px;
-    max-width: 430px;
-    width: 100%;
-    margin: 15px auto 5px;
-  }
-  .studio-illustration {
-    height: 380px;
-  }
-  .art-index {
-    top: 19px;
-    font-size: 7px;
-    right: 0;
-  }
-  .floating-note strong {
-    font-size: 9px;
-  }
-  .floating-note small {
-    font-size: 8px;
-  }
-  .floating-note .round-icon {
-    width: 27px;
-    height: 27px;
-  }
-  .floating-note {
-    padding: 10px 12px;
-    border-radius: 5px;
-  }
-  .note-top {
-    top: 90px;
-    left: 0;
-  }
-  .note-bottom {
-    right: 0;
-    bottom: 40px;
-    gap: 10px;
-  }
-  .note-bottom > svg {
-    width: 21px;
-  }
-  .note-dot {
-    margin-left: 1px;
-  }
-  .art-caption {
-    font-size: 7px;
-    bottom: 0;
-  }
-  .intro-strip > .wrap {
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 12px;
-    padding: 18px 0;
-    font-size: 10px;
-  }
-  .strip-label {
-    display: none;
-  }
-  .how-section {
-    padding-top: 40px;
-    padding-bottom: 40px;
-  }
-  .how-section > .eyebrow {
-    font-size: 8px;
-  }
-  .how-section h2 {
-    font-size: 25px;
-  }
-  .how-grid {
-    grid-template-columns: 1fr;
-    gap: 22px;
-    margin-top: 25px;
-  }
-  .how-grid article {
-    position: relative;
-    padding: 18px 0 0 40px;
-  }
-  .step-num {
-    position: absolute;
-    left: 0;
-    top: 20px;
-    font-size: 13px;
-  }
-  .how-grid h3 {
-    font-size: 16px;
-    margin: 0 0 8px;
-  }
-  .how-grid p {
-    font-size: 12px;
   }
   .site-footer {
     flex-direction: column;
@@ -1800,16 +1366,6 @@ h3 {
     grid-template-columns: 1fr;
     gap: 30px;
     margin: 30px 0;
-  }
-  .unlock-preview {
-    min-height: 240px;
-    order: 2;
-  }
-  .unlock-preview > svg {
-    top: 50px;
-  }
-  .mini-card {
-    top: 30px;
   }
   .unlock-copy h2 {
     font-size: 29px;

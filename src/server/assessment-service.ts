@@ -2,6 +2,9 @@ import { Prisma, type Assessment } from "@prisma/client";
 import { z } from "zod";
 import {
   answerSchema,
+  preferenceSchema,
+  checkSchema,
+  timeSchema,
   progress,
   steps,
   stepSchema,
@@ -16,6 +19,7 @@ import {
   type HealthReport,
 } from "@/domain/health";
 import { hasAccess, publicReport } from "@/domain/report";
+import { createPractice, practiceSchema } from "@/domain/practice";
 import { db } from "./db";
 import { ApiError } from "./http";
 
@@ -42,6 +46,9 @@ export function assessmentDTO(a: Assessment): AssessmentDTO {
     status: a.status,
     version: a.version,
     answers,
+    ...(a.sessionMinutes === null
+      ? {}
+      : { sessionMinutes: timeSchema.parse(a.sessionMinutes) }),
     ...progress(answers),
     updatedAt: a.updatedAt.toISOString(),
   };
@@ -79,8 +86,11 @@ export async function saveStep(
 ) {
   uuid(id);
   const step = steps.find((s) => s.key === stepKey);
-  if (!step) throw new ApiError(404, "STEP_NOT_FOUND", "未找到这个步骤。");
-  const { expectedVersion, data } = stepSchema(step).parse(input);
+  if (!step && stepKey !== "time")
+    throw new ApiError(404, "STEP_NOT_FOUND", "未找到这个步骤。");
+  const { expectedVersion, data } = step
+    ? stepSchema(step).parse(input)
+    : preferenceSchema.parse(input);
   return db.$transaction(async (tx) => {
     const a = await lockAssessment(tx, userId, id);
     if (a.status !== "draft")
@@ -89,7 +99,12 @@ export async function saveStep(
         "ALREADY_SUBMITTED",
         "这份报告已生成，请重新开始一份测评。",
       );
-    if (answersOf(a)[step.field] === data[step.field]) return assessmentDTO(a);
+    if (
+      step
+        ? answersOf(a)[step.field] === (data as DraftAnswers)[step.field]
+        : a.sessionMinutes === data.sessionMinutes
+    )
+      return assessmentDTO(a);
     if (a.version !== expectedVersion)
       throw new ApiError(
         409,
@@ -123,13 +138,23 @@ export async function submitAssessment(
     const answers = answerSchema.parse(answersOf(a));
     const now = new Date();
     const report = assessHealth(answers, now);
+    const practice = createPractice(
+      answers,
+      timeSchema.nullable().parse(a.sessionMinutes),
+    );
+    report.weeklyMinutes = practice.sessions.reduce((n, s) => n + s.minutes, 0);
+    const snapshot =
+      a.sessionMinutes === null
+        ? answers
+        : { ...answers, sessionMinutes: a.sessionMinutes };
     await tx.assessmentResult.create({
       data: {
         assessmentId: id,
         inputVersion: a.version,
-        inputSnapshot: answers,
+        inputSnapshot: snapshot,
+        checkins: { create: practice.sessions.map(({ day }) => ({ day })) },
         algorithmVersion: ALGORITHM_VERSION,
-        report: report as unknown as Prisma.InputJsonObject,
+        report: { ...report, practice } as Prisma.InputJsonObject,
         computedAt: now,
       },
     });
@@ -143,7 +168,10 @@ export async function submitAssessment(
 export async function getResult(userId: string, id: string) {
   await ownedAssessment(userId, id);
   const [result, sub] = await Promise.all([
-    db.assessmentResult.findUnique({ where: { assessmentId: id } }),
+    db.assessmentResult.findUnique({
+      where: { assessmentId: id },
+      include: { checkins: { orderBy: { day: "asc" } } },
+    }),
     db.subscription.findUnique({ where: { userId } }),
   ]);
   if (!result)
@@ -158,6 +186,10 @@ export async function getResult(userId: string, id: string) {
       expiresAt: sub?.currentPeriodEnd.toISOString() ?? null,
     },
     result.algorithmVersion,
+    practiceSchema
+      .optional()
+      .parse((result.report as Prisma.JsonObject).practice),
+    result.checkins.map(checkDTO),
   );
 }
 export async function me(userId: string, sessionId: string) {
@@ -165,7 +197,8 @@ export async function me(userId: string, sessionId: string) {
     db.assessment.findFirst({ where: { userId, status: "draft" } }),
     db.assessment.findFirst({
       where: { userId, status: "submitted" },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+      select: { id: true },
     }),
     db.subscription.findUnique({ where: { userId } }),
   ]);
@@ -177,5 +210,106 @@ export async function me(userId: string, sessionId: string) {
       active: hasAccess(sub, new Date()),
       expiresAt: sub?.currentPeriodEnd.toISOString() ?? null,
     },
+  };
+}
+
+function checkDTO({
+  day,
+  version,
+  completedAt,
+}: {
+  day: number;
+  version: number;
+  completedAt: Date | null;
+}) {
+  return { day, version, completedAt: completedAt?.toISOString() ?? null };
+}
+
+export async function setPracticeCheck(
+  userId: string,
+  id: string,
+  dayKey: string,
+  input: unknown,
+) {
+  uuid(id);
+  const day = Number(
+    z
+      .string()
+      .regex(/^[1-7]$/)
+      .parse(dayKey),
+  );
+  const { completed, expectedVersion } = checkSchema.parse(input);
+  return db.$transaction(async (tx) => {
+    await lockAssessment(tx, userId, id);
+    const subscription = await tx.subscription.findUnique({
+      where: { userId },
+    });
+    const now = new Date();
+    if (!hasAccess(subscription, now))
+      throw new ApiError(403, "PLAN_LOCKED", "请重新查看当前报告和解锁状态。");
+    const where = { assessmentId_day: { assessmentId: id, day } };
+    const current = await tx.practiceCheck.findUnique({ where });
+    if (!current)
+      throw new ApiError(404, "NO_PRACTICE", "这一天没有安排练习。");
+    // The lock covers read, comparison and update. A retry never toggles a completed session off.
+    if (Boolean(current.completedAt) === completed) return checkDTO(current);
+    if (current.version !== expectedVersion)
+      throw new ApiError(
+        409,
+        "VERSION_CONFLICT",
+        "其他页面已修改进度，请重新载入后确认。",
+      );
+    return checkDTO(
+      await tx.practiceCheck.update({
+        where,
+        data: {
+          completedAt: completed ? now : null,
+          version: { increment: 1 },
+        },
+      }),
+    );
+  });
+}
+
+// Keep the cursor scoped to the same owner. The UUID breaks millisecond ties.
+export async function reportHistory(userId: string, before?: string) {
+  const scope = { userId, status: "submitted" as const };
+  let boundary: Prisma.AssessmentWhereInput = {};
+  if (before) {
+    const anchor = await db.assessment.findFirst({
+      where: { ...scope, id: uuid(before) },
+      select: { submittedAt: true },
+    });
+    if (!anchor?.submittedAt)
+      throw new ApiError(404, "NOT_FOUND", "找不到这条历史记录。");
+    boundary = {
+      OR: [
+        { submittedAt: { lt: anchor.submittedAt } },
+        { submittedAt: anchor.submittedAt, id: { lt: before } },
+      ],
+    };
+  }
+  const pageSize = 5;
+  const rows = await db.assessment.findMany({
+    where: { ...scope, ...boundary },
+    orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+    take: pageSize + 1,
+    select: {
+      id: true,
+      submittedAt: true,
+      goal: true,
+      weightKg: true,
+      targetKg: true,
+    },
+  });
+  return {
+    items: rows.slice(0, pageSize).map((row) => ({
+      id: row.id,
+      submittedAt: row.submittedAt!.toISOString(),
+      goal: row.goal!,
+      weightKg: row.weightKg!.toNumber(),
+      targetKg: row.targetKg!.toNumber(),
+    })),
+    next: rows.length > pageSize ? rows[pageSize - 1].id : null,
   };
 }

@@ -322,3 +322,104 @@ test("starting again after the cookie disappears creates a fresh identity withou
   expect(fresh.draft.id).not.toBe(original.draft.id);
   expect(fresh.draft.answers).toEqual({});
 });
+
+test("example is reversible and isolated from the assessment", async ({
+  page,
+  context,
+}) => {
+  const writes: string[] = [];
+  page.on("request", (r) => {
+    if (["POST", "PUT"].includes(r.method())) writes.push(r.url());
+  });
+  await page.goto("/");
+  await page
+    .locator(".cover-art img")
+    .evaluate((img: HTMLImageElement) => img.decode());
+  await page.getByRole("link", { name: "先看报告示例" }).click();
+  await page.getByRole("button", { name: "标记完成" }).click();
+  await expect(page.getByText("已完成 1 / 3 次")).toBeVisible();
+  await page.getByRole("button", { name: "免费摘要", exact: true }).click();
+  await expect(page.getByText("第一周练习表")).toHaveCount(0);
+  await page.getByRole("button", { name: "查看完整示例" }).click();
+  await expect(page.getByText("已完成 0 / 3 次")).toBeVisible();
+  await expect(page.getByText("第一周练习表")).toBeVisible();
+  await page.getByRole("button", { name: /第 2 天，休息/ }).click();
+  await expect(page.getByRole("button", { name: "标记完成" })).toHaveCount(0);
+  await page.getByRole("slider").press("End");
+  await expect(page.locator(".scrub output")).toContainText("150 天后");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".paper-week article")).toHaveCount(3);
+  await expect(page.locator(".paper-week")).toBeVisible();
+  await expect(page.locator(".report-grid")).toBeHidden();
+  expect(writes).toEqual([]);
+  expect((await context.request.get("/api/v1/me")).status()).toBe(401);
+});
+
+test("one-step edits, time limits, payment and practice recovery with a lost acknowledgement", async ({
+  page,
+  context,
+}) => {
+  const req = context.request;
+  await req.post("/api/v1/sessions", { data: {} });
+  let draft = await (
+    await req.post("/api/v1/assessments", { data: {} })
+  ).json();
+  for (const step of steps)
+    draft = await (
+      await req.put(`/api/v1/assessments/${draft.id}/steps/${step.key}`, {
+        data: {
+          expectedVersion: draft.version,
+          data: { [step.field]: standard[step.field] },
+        },
+      })
+    ).json();
+  await page.goto("/review");
+  await page.getByRole("link", { name: /我的目标/ }).click();
+  await page.getByRole("radio", { name: /更有力量/ }).click();
+  await page.getByRole("button", { name: "保存并返回确认" }).click();
+  await expect(page).toHaveURL(/review$/);
+  await page.getByRole("button", { name: "10 分钟" }).click();
+  await expect(page.getByText(/已保存 · 每次最多 10/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "10 分钟" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "生成我的免费报告" }).click();
+  await expect(page.getByRole("heading", { name: "椅子坐站" })).toBeVisible();
+  await page.getByRole("link", { name: "查看完整报告方案" }).click();
+  await page.getByRole("button", { name: "模拟支付并解锁" }).click();
+  await expect(page.getByText("计划共 30 分钟")).toBeVisible();
+  await page.route(
+    "**/practice/1",
+    async (route) => {
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      await route.abort("failed");
+    },
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "标记完成" }).click();
+  await expect(
+    page.getByRole("region", { name: "第一周练习" }).getByRole("alert"),
+  ).toContainText("网络暂时不稳定");
+  await expect(page.getByText("已完成 0 / 3 次")).toBeVisible();
+  await page.getByRole("button", { name: "标记完成" }).click();
+  await expect(page.getByText("已完成 1 / 3 次")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("已完成 1 / 3 次")).toBeVisible();
+  await page.getByRole("button", { name: /第 1 天，椅子坐站/ }).click();
+  await page.getByRole("button", { name: "撤销打卡" }).click();
+  await expect(page.getByText("已完成 0 / 3 次")).toBeVisible();
+  const report = await (
+    await req.get(`/api/v1/assessments/${draft.id}/result`)
+  ).json();
+  await page.getByRole("link", { name: "全部历史报告" }).click();
+  await page.getByRole("link", { name: /更有力量/ }).click();
+  await expect(page.getByText("计划共 30 分钟")).toBeVisible();
+  expect(report.details.checkins[0]).toEqual({
+    day: 1,
+    version: 2,
+    completedAt: null,
+  });
+});

@@ -1,5 +1,7 @@
 # 部署与线上验收
 
+> v4 尚未上线。发布前先在目标数据库运行 `npm run db:migrate`，应用新增的计划表、可空时长列和历史索引。发布后再按本文验证。下文的已发布记录指此前交付版。
+
 线上地址：<https://shuzhan-studio.onrender.com/>。2026-12-21 已部署并完成主流程与接口验收，详见 [验收记录](acceptance.md)。本地使用 Docker PostgreSQL；测试环境使用独立的 shuzhan_test。
 
 实际部署：保留 Supabase 美国俄勒冈项目，应用使用同区域 Render Free Node Web Service。Vercel 注册因手机验证码无法送达而受阻，未创建 Vercel 部署；业务代码和 GitHub CI 不依赖 Vercel。

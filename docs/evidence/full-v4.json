@@ -1,0 +1,205 @@
+{
+  "assessmentId": "404abcfb-90ae-4742-a67c-88d19d83aef4",
+  "computedAt": "2026-12-25T16:16:51.709Z",
+  "summary": {
+    "bmi": 25.71,
+    "bmiCategory": "overweight",
+    "goal": "lose",
+    "weightKg": 70,
+    "targetKg": 65,
+    "exercise": "sometimes",
+    "firstPractice": {
+      "title": "坐姿交替抬膝",
+      "minutes": 20,
+      "cue": "坐直，双手扶住椅面两侧。屈膝抬起一条腿，缓缓放下，换侧。每侧最多 5 次。 余下时间休息，不用反复做满。"
+    }
+  },
+  "subscription": {
+    "active": true,
+    "expiresAt": "2027-01-24T16:16:51.758Z"
+  },
+  "benefits": [
+    "7 天练习表、分段指引与打卡",
+    "每日能量与摄入量估算",
+    "目标趋势与日期（模型可估算时）"
+  ],
+  "access": "full",
+  "locked": false,
+  "details": {
+    "bmr": 1420,
+    "maintenanceKcal": 1953,
+    "suggestedKcal": 1660,
+    "estimatedDays": 150,
+    "targetDate": "2027-05-24",
+    "curve": [
+      {
+        "date": "2026-12-25",
+        "weightKg": 70
+      },
+      {
+        "date": "2027-01-07",
+        "weightKg": 69.51
+      },
+      {
+        "date": "2027-01-19",
+        "weightKg": 69.07
+      },
+      {
+        "date": "2027-02-01",
+        "weightKg": 68.6
+      },
+      {
+        "date": "2027-02-13",
+        "weightKg": 68.18
+      },
+      {
+        "date": "2027-02-26",
+        "weightKg": 67.73
+      },
+      {
+        "date": "2027-03-10",
+        "weightKg": 67.33
+      },
+      {
+        "date": "2027-03-23",
+        "weightKg": 66.9
+      },
+      {
+        "date": "2027-04-04",
+        "weightKg": 66.51
+      },
+      {
+        "date": "2027-04-17",
+        "weightKg": 66.1
+      },
+      {
+        "date": "2027-04-29",
+        "weightKg": 65.73
+      },
+      {
+        "date": "2027-05-12",
+        "weightKg": 65.34
+      },
+      {
+        "date": "2027-05-24",
+        "weightKg": 65
+      }
+    ],
+    "projectionStatus": "projected",
+    "projectionNote": "假设每日摄入与活动水平不变，随体重逐日更新能量需求；仍采用 7700 kcal/kg 的简化换算。图中没有加入随机波动，实际变化会有个体差异。",
+    "weeklyMinutes": 60,
+    "practice": {
+      "version": "week-v1",
+      "limit": null,
+      "rationale": "你目前每周运动 1–2 次。这周以轻松步行为主，配合坐姿活动，安排 3 次，每次 20 分钟。可替换原有活动，不必叠加。",
+      "sessions": [
+        {
+          "day": 1,
+          "title": "坐姿交替抬膝",
+          "minutes": 20,
+          "blocks": [
+            {
+              "name": "轻松热身",
+              "cue": "在平地慢走，让双臂自然摆动，保持呼吸顺畅。",
+              "minutes": 2
+            },
+            {
+              "name": "坐姿交替抬膝",
+              "cue": "坐直，双手扶住椅面两侧。屈膝抬起一条腿，缓缓放下，换侧。每侧最多 5 次。 余下时间休息，不用反复做满。",
+              "minutes": 3
+            },
+            {
+              "name": "自在步行",
+              "cue": "选一段平坦的路，以能轻松交谈的速度走。当天活动已多时可以缩短。",
+              "minutes": 13
+            },
+            {
+              "name": "放慢节奏",
+              "cue": "逐渐放慢脚步，放松双肩。留意呼吸和身体感受。",
+              "minutes": 2
+            }
+          ]
+        },
+        {
+          "day": 3,
+          "title": "坐姿转体",
+          "minutes": 20,
+          "blocks": [
+            {
+              "name": "轻松热身",
+              "cue": "在平地慢走，让双臂自然摆动，保持呼吸顺畅。",
+              "minutes": 2
+            },
+            {
+              "name": "坐姿转体",
+              "cue": "脚掌踩实，双臂交叉搭肩，保持骨盆不动。向两侧轻转上身，各停 5 秒，每侧最多 5 次。 余下时间休息，不用反复做满。",
+              "minutes": 3
+            },
+            {
+              "name": "自在步行",
+              "cue": "选一段平坦的路，以能轻松交谈的速度走。当天活动已多时可以缩短。",
+              "minutes": 13
+            },
+            {
+              "name": "放慢节奏",
+              "cue": "逐渐放慢脚步，放松双肩。留意呼吸和身体感受。",
+              "minutes": 2
+            }
+          ]
+        },
+        {
+          "day": 6,
+          "title": "坐姿开胸",
+          "minutes": 20,
+          "blocks": [
+            {
+              "name": "轻松热身",
+              "cue": "在平地慢走，让双臂自然摆动，保持呼吸顺畅。",
+              "minutes": 2
+            },
+            {
+              "name": "坐姿开胸",
+              "cue": "坐直，肩膀向后下方放松，双臂向两侧打开。胸口轻轻向前上方伸展，每次 5–10 秒，最多 5 次。 余下时间休息，不用反复做满。",
+              "minutes": 3
+            },
+            {
+              "name": "自在步行",
+              "cue": "选一段平坦的路，以能轻松交谈的速度走。当天活动已多时可以缩短。",
+              "minutes": 13
+            },
+            {
+              "name": "放慢节奏",
+              "cue": "逐渐放慢脚步，放松双肩。留意呼吸和身体感受。",
+              "minutes": 2
+            }
+          ]
+        }
+      ]
+    },
+    "checkins": [
+      {
+        "day": 1,
+        "version": 0,
+        "completedAt": null
+      },
+      {
+        "day": 3,
+        "version": 0,
+        "completedAt": null
+      },
+      {
+        "day": 6,
+        "version": 0,
+        "completedAt": null
+      }
+    ],
+    "activity": "light",
+    "advice": [
+      "沿用已有的运动习惯，在状态允许时加入轻柔的普拉提或活动度练习。",
+      "练习时优先关注呼吸、动作舒适度与恢复；如出现疼痛、眩晕或不适，请停止并寻求专业意见。",
+      "用规律作息、均衡饮食与日常走动支持长期习惯，无需追逐每天的体重波动。"
+    ],
+    "algorithmVersion": "mifflin-dynamic-demo-v2",
+    "modelNote": "逐日更新体重对应能量需求的简化情景估算，不是 NIH 完整模型；未模拟身体组成、代谢适应或水分变化，不能替代医疗或营养专业建议。"
+  }
+}

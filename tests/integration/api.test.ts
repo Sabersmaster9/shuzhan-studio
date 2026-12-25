@@ -615,3 +615,187 @@ describe("session, entitlement and atomic demo payment", () => {
     }
   });
 });
+
+describe("versioned first week practice", () => {
+  it("saves an optional time cap, snapshots it and never counts it as a required answer", async () => {
+    const c = await client(),
+      a = await filled(c);
+    const path = `/api/v1/assessments/${a.id}`;
+    const set = (sessionMinutes: unknown, expectedVersion = a.version) =>
+      c.request(path + "/steps/time", "PUT", {
+        expectedVersion,
+        data: { sessionMinutes },
+      });
+    for (const v of [0, 12, 30.5, "20", false, {}])
+      expect((await set(v)).status).toBe(422);
+    const pref = await (await set(10)).json();
+    expect(pref).toMatchObject({
+      sessionMinutes: 10,
+      answers: standard,
+      version: 9,
+      nextStep: "review",
+    });
+    expect(await (await set(10)).json()).toEqual(pref);
+    expect((await set(30)).status).toBe(409);
+    expect((await (await c.request("/api/v1/me")).json()).draft).toEqual(pref);
+    const cleared = await (await set(null, 9)).json();
+    expect(cleared).not.toHaveProperty("sessionMinutes");
+    expect((await set(10, 10)).status).toBe(200);
+    expect(
+      (await c.request(path + "/submit", "POST", { expectedVersion: 11 }))
+        .status,
+    ).toBe(200);
+    expect((await set(30, 11)).status).toBe(409);
+    const stored = await db.assessmentResult.findUniqueOrThrow({
+      where: { assessmentId: a.id },
+    });
+    expect(stored.inputSnapshot).toEqual({ ...standard, sessionMinutes: 10 });
+    const free = await (await c.request(path + "/result")).json();
+    expect(free.summary.firstPractice.minutes).toBe(10);
+    expect(JSON.stringify(free)).not.toMatch(
+      /blocks|checkins|practice_checks|completedAt|rationale|sessions|week-v1/,
+    );
+    await c.request("/pay", "POST", payBody(a.id));
+    const full = await (await c.request(path + "/result")).json();
+    expect(full.details).toMatchObject({
+      weeklyMinutes: 30,
+      suggestedKcal: 1660,
+      estimatedDays: 150,
+      practice: { version: "week-v1", limit: 10 },
+    });
+    expect(full.details.checkins).toHaveLength(3);
+  });
+  it("enforces ownership, session validity, active subscription, day and input constraints", async () => {
+    const c = await client(),
+      a = await submitted(c),
+      other = await client();
+    const path = `/api/v1/assessments/${a.id}/practice/`,
+      payload = { completed: true, expectedVersion: 0 };
+    expect(
+      (
+        await fetch(base + path + "1", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+      ).status,
+    ).toBe(401);
+    expect((await other.request(path + "1", "PUT", payload)).status).toBe(404);
+    expect((await c.request(path + "1", "PUT", payload)).status).toBe(403);
+    await c.request("/pay", "POST", payBody(a.id));
+    expect((await c.request(path + "2", "PUT", payload)).status).toBe(404);
+    for (const d of ["0", "8", "1.0", "foo"])
+      expect((await c.request(path + d, "PUT", payload)).status).toBe(422);
+    for (const data of [
+      { ...payload, completed: "true" },
+      { ...payload, expectedVersion: -1 },
+      { ...payload, completedAt: "now" },
+    ])
+      expect((await c.request(path + "1", "PUT", data)).status).toBe(422);
+    await db.subscription.update({
+      where: { userId: c.userId },
+      data: { currentPeriodStart: new Date(0), currentPeriodEnd: new Date(1) },
+    });
+    expect((await c.request(path + "1", "PUT", payload)).status).toBe(403);
+    expect(
+      await db.practiceCheck.count({
+        where: { assessmentId: a.id, version: { gt: 0 } },
+      }),
+    ).toBe(0);
+  });
+  it("parallel retries complete once, undo survives reload, stale writes cannot overwrite and snapshot stays immutable", async () => {
+    const c = await client(),
+      a = await submitted(c);
+    await c.request("/pay", "POST", payBody(a.id));
+    const path = `/api/v1/assessments/${a.id}`;
+    const set = (completed: boolean, expectedVersion: number) =>
+      c.request(path + "/practice/1", "PUT", { completed, expectedVersion });
+    const snapshot = () =>
+      db.assessmentResult.findUniqueOrThrow({ where: { assessmentId: a.id } });
+    const before = await snapshot();
+    const [one, two] = await Promise.all([set(true, 0), set(true, 0)]);
+    const mark = await one.json();
+    expect(mark).toEqual({
+      day: 1,
+      version: 1,
+      completedAt: expect.any(String),
+    });
+    expect(await two.json()).toEqual(mark);
+    expect((await set(false, 0)).status).toBe(409);
+    expect(
+      (await (await c.request(path + "/result")).json()).details.checkins[0],
+    ).toEqual(mark);
+    expect(await (await set(false, 1)).json()).toEqual({
+      day: 1,
+      version: 2,
+      completedAt: null,
+    });
+    expect((await set(true, 0)).status).toBe(409);
+    expect(
+      (await (await c.request(path + "/result")).json()).details.checkins[0],
+    ).toEqual({ day: 1, version: 2, completedAt: null });
+    expect(await snapshot()).toEqual(before);
+  });
+  it("reads a pre-plan snapshot without generating a new schedule", async () => {
+    const c = await client(),
+      a = await submitted(c);
+    const where = { assessmentId: a.id };
+    const stored = await db.assessmentResult.findUniqueOrThrow({ where });
+    const old = { ...(stored.report as Record<string, unknown>) };
+    delete old.practice;
+    await db.practiceCheck.deleteMany({ where });
+    await db.assessmentResult.update({
+      where,
+      data: { report: JSON.parse(JSON.stringify(old)) },
+    });
+    await c.request("/pay", "POST", payBody(a.id));
+    const dto = await (
+      await c.request(`/api/v1/assessments/${a.id}/result`)
+    ).json();
+    expect(dto.details).not.toHaveProperty("practice");
+    expect(dto.summary).not.toHaveProperty("firstPractice");
+    expect(dto.details.weeklyMinutes).toBe(60);
+  });
+});
+
+describe("report history", () => {
+  it("isolates cursors, omits drafts and handles tied timestamps and concurrent inserts", async () => {
+    const c = await client(),
+      other = await client();
+    const list = "/api/v1/assessments";
+    expect(await (await c.request(list)).json()).toEqual({
+      items: [],
+      next: null,
+    });
+    const ids: string[] = [];
+    for (let i = 0; i < 6; i++) ids.push((await submitted(c)).id);
+    await db.assessment.updateMany({
+      where: { userId: c.userId },
+      data: { submittedAt: new Date("2026-01-01T01:00:00Z") },
+    });
+    await draft(c);
+    const page = await (await c.request(list)).json();
+    const ordered = ids.sort().reverse();
+    expect(page.items.map((a: AssessmentDTO) => a.id)).toEqual(
+      ordered.slice(0, 5),
+    );
+    expect(page.next).toBe(ordered[4]);
+    expect(Object.keys(page.items[0]).sort()).toEqual([
+      "goal",
+      "id",
+      "submittedAt",
+      "targetKg",
+      "weightKg",
+    ]);
+    const next = list + "?before=" + page.next;
+    expect((await other.request(next)).status).toBe(404);
+    expect((await c.request(list + "?before=invalid")).status).toBe(422);
+    expect((await c.request(next + "&before=" + page.next)).status).toBe(422);
+    const added = await submitted(c);
+    const older = await (await c.request(next)).json();
+    expect(older.next).toBeNull();
+    expect(older.items).toHaveLength(1);
+    expect(older.items[0].id).toBe(ordered[5]);
+    expect((await (await c.request(list)).json()).items[0].id).toBe(added.id);
+  });
+});

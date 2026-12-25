@@ -33,7 +33,9 @@ export function Shell({
           </span>
         </Link>
         <nav>
-          <span className="header-note">为更自在的每一天</span>
+          <Link href="/sample" className="quiet-link">
+            报告示例
+          </Link>
           <Link href="/about" className="quiet-link">
             关于测评 <ArrowRight size={14} />
           </Link>
@@ -41,7 +43,7 @@ export function Shell({
       </header>
       <main>{children}</main>
       <footer className="site-footer">
-        <span>舒展 STUDIO · 慢慢来，也是在向前。</span>
+        <span>舒展 STUDIO · 居家轻运动</span>
         <div>
           <Link href="/about">模型与隐私说明</Link>
           <span>演示项目 · 无真实扣费</span>
@@ -202,100 +204,5 @@ export function CheckLine({ children }: { children: ReactNode }) {
       </span>
       {children}
     </li>
-  );
-}
-
-export function StudioIllustration() {
-  return (
-    <svg
-      className="studio-illustration"
-      viewBox="0 0 560 600"
-      fill="none"
-      role="img"
-      aria-label="阳光下，一位练习者在瑜伽垫上舒展身体的原创插画"
-    >
-      <defs>
-        <linearGradient
-          id="wall"
-          x1="90"
-          y1="50"
-          x2="470"
-          y2="600"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#E7E6D6" />
-          <stop offset="1" stopColor="#D4D8BB" />
-        </linearGradient>
-        <linearGradient id="light" x1="400" x2="150" y1="100" y2="500">
-          <stop stopColor="#FFFBEA" stopOpacity=".7" />
-          <stop offset="1" stopColor="#FFFBEA" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d="M65 560V237a215 215 0 0 1 430 0v323Z" fill="url(#wall)" />
-      <path
-        d="M85 310 310 50h90L85 450Zm0 190L430 85l35 65L130 560Z"
-        fill="url(#light)"
-      />
-      <path d="M75 483h420" stroke="#B1B69A" />
-      <path
-        d="M124 560V280a156 156 0 0 1 312 0v280"
-        stroke="#F6F4E8"
-        strokeWidth="2"
-      />
-      <ellipse cx="280" cy="535" rx="210" ry="25" fill="#B1B799" opacity=".2" />
-      <path d="m119 506 256-27 125 34-249 33Z" fill="#EAE5D4" />
-      <path d="m119 506 132 35 249-28" stroke="#CAC3AC" strokeWidth="2" />
-      <path d="M352 260c-12 10-15 23-15 39l-4 13 23 9 10-28Z" fill="#C68D70" />
-      <path
-        d="M311 355c3 29-5 51-27 75l-63 55-45 14c-12 4-8 15 5 15l54-8 77-50c30-21 51-54 43-84Z"
-        fill="#485D46"
-      />
-      <path
-        d="M342 365c15 16 25 35 32 64l13 57 41 12c10 3 8 13-3 13h-49c-8 0-13-4-15-13l-22-60-35-42Z"
-        fill="#566D50"
-      />
-      <path
-        d="M333 306c-21 4-35 25-38 57 11 17 30 26 58 25 15-19 20-50 6-72Z"
-        fill="#F4F0DF"
-      />
-      <path
-        d="M308 321c-19-4-38-18-54-40l-39-51c-7-10-16-4-11 6l29 62c14 28 36 48 66 53Z"
-        fill="#D5A082"
-      />
-      <path
-        d="M353 322c17-7 28-22 27-43l-8-63c-2-12 9-13 12-3l18 65c7 28-4 54-37 70Z"
-        fill="#D5A082"
-      />
-      <ellipse
-        cx="363"
-        cy="265"
-        rx="26"
-        ry="33"
-        transform="rotate(20 363 265)"
-        fill="#D5A082"
-      />
-      <path
-        d="M342 262c-18-20-6-49 19-47 26 2 39 24 27 45-2-13-13-11-24-17-9 16-14 17-22 19Z"
-        fill="#3A3C30"
-      />
-      <circle cx="342" cy="219" r="16" fill="#3A3C30" />
-      <path
-        d="M361 281c7 4 13 1 15-3"
-        stroke="#A46F55"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M456 493v-98m0 42c-29 0-38-20-37-38 26 0 38 18 37 38Zm0-16c29-1 36-22 34-39-23 2-35 19-34 39Z"
-        fill="#7E8B66"
-      />
-      <path d="m432 485 9 46h33l9-46Z" fill="#BAA98E" />
-      <circle cx="152" cy="192" r="35" stroke="#F9F8EA" />
-      <path
-        d="M152 173v38m-19-19h38m-32-13 26 26m0-26-26 26"
-        stroke="#F9F8EA"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }

@@ -4,6 +4,14 @@
 
 居家普拉提与轻运动主题的健康测评。支持匿名分步保存、进度恢复、服务端计算、免费摘要、模拟支付与完整报告；实际 PostgreSQL 集成测试验证并发和事务，Playwright 验证桌面与移动端的完整流程。
 
+**面试增强版 v4**　[演示顺序和技术追问](docs/interview-v4.md) · [本地接口验证](docs/evidence/local-v4.json) · [数据库关系](docs/schema.md)。本地服务启动后可直接打开 [虚构报告](http://localhost:3000/sample)。本次在 v3 交付后独立迭代，未更新原公网服务，下面的 Actions 和公网记录属于历史版本。
+
+- 保留八题，确认时可选每次 10、20 或 30 分钟上限。单题修改直接回到确认页。摘要先给一个具体动作，完整报告提供首周分段练习、休息日、打卡与撤销、打印、能量拆解和交互曲线。
+- 新计划版本 `week-v1` 与热量算法分开演进。快照按提交时的值读取，另外一张表记录每日状态。历史列表按提交时间和 UUID 翻页，测评归属、订阅、计划日和版本都由后端检查。
+- 新增时长组合、并发打卡、旧版快照、同毫秒分页、失去网络响应后的恢复等测试。`npm test` 覆盖单元、生产构建、迁移、真实数据库 HTTP 和两个 Chromium 尺寸。
+
+### 原始交付 v3
+
 线上体验：**<https://shuzhan-studio.onrender.com/>**。Render Free + Supabase Oregon，支持完整测评与模拟支付；无真实扣费。空闲 15 分钟后首次访问可能需要约一分钟唤醒。
 
 [验收记录](docs/acceptance.md)：v3 已完成本地、公网接口和线上浏览器验证；76 个单元测试、24 个集成测试和 16 个桌面/移动 E2E 均通过 [真实 CI](https://github.com/Sabersmaster9/shuzhan-studio/actions/runs/50992228102)。动态模型标准样例约 150 天，旧版报告保留约 132 天。
@@ -63,7 +71,7 @@ npm test
 
 ## 架构与数据库
 
-Next.js App Router + TypeScript，Prisma 7 PostgreSQL 驱动适配器，Zod，Vitest，Playwright。界面使用原生 CSS 设计变量和原创 SVG 插画，无第三方字体与广告追踪请求。
+Next.js App Router + TypeScript，Prisma 7 PostgreSQL 驱动适配器，Zod，Vitest，Playwright。界面使用原生 CSS 设计变量、原创 SVG 步骤插画和本地 AI 生成的 WebP 封面，无第三方字体与广告追踪请求。
 
 ```mermaid
 flowchart LR
@@ -80,6 +88,7 @@ erDiagram
   users ||--o{ sessions : owns
   users ||--o{ assessments : completes
   assessments ||--o| assessment_results : produces
+  assessment_results ||--o{ practice_checks : tracks
   users ||--o| subscriptions : has
   users ||--o{ payment_events : triggers
   assessments ||--o{ payment_events : references
@@ -121,7 +130,7 @@ npm run db:seed
 
 新模型版本 `mifflin-dynamic-demo-v2`。输入：目标、所选生理参数、年龄、身高、体重、目标体重、运动频率和整体日常活动量。已有 `mifflin-demo-v1` 静态报告保留其结果、版本、日期与解释，读取时不重算。
 
-1. BMI = kg / m²，在舍入前按 18.5、25、30 分区，显示两位小数，页面显示一位。
+1. BMI = kg / m²，在舍入前按 18.5、25、30 分区，接口和页面均显示两位小数。
 2. Mifflin–St Jeor 基础代谢 = 10 × kg + 6.25 × cm − 5 × 年龄 + 系数（男性参数 +5，女性参数 −161）。
 3. 活动系数为 1.2 / 1.375 / 1.55 / 1.725。运动频率只用于起步节奏，不再额外计算一次运动消耗。
 4. 减重/增重摄入调整为估算维持热量的 15%，最多 400 kcal/天。减重演示下限为女性参数 1200、男性参数 1500 kcal/天。维持目标采用维持摄入。
@@ -130,7 +139,7 @@ npm run db:seed
 
 独立校验样例：30 岁、女性参数、165 cm、70 → 65 kg、轻度活动，摄入量估算 1660 kcal/天；原静态模型为约 132 天，新模型为约 150 天。单测使用递推式的独立闭式解核对结果，另验证减重/增重、不可达目标和短期采样；集成测试验证旧版报告不会被新版覆盖。
 
-支持范围：18–80 岁、120–230 cm、35–250 kg，测量值最多一位小数。减重目标不能高于当前值，增重不能低于当前值，维持必须相同；拒绝降至 BMI 18.5 以下的减重目标。这些是演示模型约束，不是健康或疾病诊断标准。
+支持范围：18–80 岁、120–230 cm、35–250 kg，测量值最多一位小数。“轻盈一点”目标不能高于当前值，“更有力量”和“保持好状态”允许目标高于、低于或等于当前值；拒绝降至 BMI 18.5 以下的减重目标。这些是演示模型约束，不是健康或疾病诊断标准。
 
 基础代谢公式参考：Mifflin et al., _A new predictive equation for resting energy expenditure in healthy individuals_, 1990, [PubMed](https://pubmed.ncbi.nlm.nih.gov/2305711/)。动态模型的边界参考 [NIH/NIDDK 研究说明](https://www.niddk.nih.gov/research-funding/at-niddk/labs-branches/laboratory-biological-modeling/integrative-physiology-section/research/body-weight-planner)，健康知识参考 [WHO 身体活动指南](https://www.who.int/publications/i/item/9789240015128)。本项目没有实现 NIH 完整模型，也未经临床验证；固定能量密度、阈值和起步运动分钟数仍是演示假设，不能当作个人处方或成效保证。
 

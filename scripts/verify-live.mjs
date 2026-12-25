@@ -175,6 +175,17 @@ try {
     JSON.stringify(preview, null, 2),
   );
   passed("preview field allowlist and no-store cache policy");
+  const checkPath = `/api/v1/assessments/${draft.id}/practice/1`;
+  const checkPayload = { completed: true, expectedVersion: 0 };
+  assert.equal(preview.summary.firstPractice.minutes, 20);
+  assert.doesNotMatch(
+    JSON.stringify(preview),
+    /checkins|blocks|completedAt|rationale|sessions/,
+  );
+  await request(owner, checkPath, "PUT", checkPayload, 403);
+  passed(
+    "one public exercise, no full schedule, unpaid practice write blocked",
+  );
   const stranger = await identity();
   await request(
     stranger,
@@ -215,6 +226,32 @@ try {
   assert.deepEqual(fresh, full);
   await writeFile(resolve(out, "full.json"), JSON.stringify(full, null, 2));
   passed("persisted v2 report: 150 days, 13 nonlinear samples, stable date");
+  assert.equal(full.details.practice.version, "week-v1");
+  assert.equal(full.details.weeklyMinutes, 60);
+  const [a, b] = await Promise.all(
+    [1, 2].map(() => request(owner, checkPath, "PUT", checkPayload)),
+  );
+  assert.deepEqual(a.data, b.data);
+  assert.equal(a.data.version, 1);
+  await request(
+    owner,
+    checkPath,
+    "PUT",
+    { completed: false, expectedVersion: 0 },
+    409,
+  );
+  const restored = (await request(owner, resultPath)).data;
+  assert.deepEqual(restored.details.checkins[0], a.data);
+  assert.deepEqual(restored.details.practice, full.details.practice);
+  const undone = await request(owner, checkPath, "PUT", {
+    completed: false,
+    expectedVersion: 1,
+  });
+  assert.equal(undone.data.completedAt, null);
+  assert.equal(undone.data.version, 2);
+  passed(
+    "concurrent completion -> version 1, stale undo -> 409, confirmed undo -> version 2",
+  );
   async function scenario(client, goal, targetKg) {
     let { data: a } = await request(
       client,
@@ -253,6 +290,16 @@ try {
   passed(
     "strength goal accepts lower weight; an active subscription covers a new report",
   );
+  const history = (await request(owner, "/api/v1/assessments")).data;
+  assert.deepEqual(
+    history.items.map((item) => item.id),
+    [stronger.id, draft.id],
+  );
+  assert.doesNotMatch(
+    JSON.stringify(history),
+    /details|checkins|practice|inputSnapshot|curve/,
+  );
+  passed("two reports in newest-first history, no plan or paid fields");
   let adjusted = await scenario(stranger, "lose", 75);
   await request(
     stranger,

@@ -1,0 +1,28 @@
+{
+  "base": "http://localhost:3000",
+  "verifiedAt": "2026-12-25T16:16:51.304Z",
+  "checks": [
+    "public health endpoint",
+    "public root page",
+    "Secure / HttpOnly / SameSite session cookie",
+    "saved answers and next step restored through a fresh request",
+    "eight-step submission",
+    "preview field allowlist and no-store cache policy",
+    "one public exercise, no full schedule, unpaid practice write blocked",
+    "independent identity cannot read another assessment or report",
+    "payment replay and distinct events do not extend active access",
+    "persisted v2 report: 150 days, 13 nonlinear samples, stable date",
+    "concurrent completion -> version 1, stale undo -> 409, confirmed undo -> version 2",
+    "strength goal accepts lower weight; an active subscription covers a new report",
+    "two reports in newest-first history, no plan or paid fields",
+    "lose rejects higher weight; maintain accepts lower weight without granting paid fields",
+    "confirmed fresh identity is unpaid and isolated; original paid record stays intact",
+    "cross-origin writes rejected"
+  ],
+  "status": "passed",
+  "algorithmVersion": "mifflin-dynamic-demo-v2",
+  "estimatedDays": 150,
+  "assessmentId": "404abcfb-90ae-4742-a67c-88d19d83aef4",
+  "expiresAt": "2027-01-24T16:16:51.758Z",
+  "completedAt": "2026-12-25T16:16:52.046Z"
+}

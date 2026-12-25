@@ -30,17 +30,18 @@ export function bmiCategory(bmi: number): HealthReport["bmiCategory"] {
         ? "overweight"
         : "obese";
 }
+export const activityFactors = {
+  sedentary: 1.2,
+  light: 1.375,
+  moderate: 1.55,
+  active: 1.725,
+};
 export function assessHealth(input: unknown, now: Date): HealthReport {
   const a: Answers = answerSchema.parse(input);
   if (!Number.isFinite(now.getTime()))
     throw new Error("Invalid calculation date");
   const bmi = a.weightKg / (a.heightCm / 100) ** 2;
-  const activityFactor = {
-    sedentary: 1.2,
-    light: 1.375,
-    moderate: 1.55,
-    active: 1.725,
-  }[a.activity];
+  const activityFactor = activityFactors[a.activity];
   const bmr =
     10 * a.weightKg +
     6.25 * a.heightCm -
