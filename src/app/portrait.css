@@ -1,0 +1,462 @@
+.portrait-input {
+  margin: 22px 0;
+  display: grid;
+  gap: 12px;
+}
+.portrait-input label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--line);
+  padding: 12px 16px;
+  background: var(--white);
+  border-radius: 16px;
+  font-size: 14px;
+}
+.portrait-input label span {
+  flex: 1;
+  font-weight: 600;
+}
+.portrait-input input {
+  width: 110px;
+  border: none;
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 9px;
+  text-align: center;
+  font-size: 16px;
+}
+.portrait-input .work-pills {
+  margin: 6px 0;
+}
+.ratings b {
+  font-size: 14px;
+}
+.ratings div {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 5px;
+}
+.ratings button {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 42px;
+  color: var(--green);
+  background: var(--white);
+  font-size: 14px;
+  padding: 0;
+}
+.ratings button:hover {
+  border-color: var(--green);
+}
+.ratings button[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+.personal-review {
+  --border: 1px solid var(--line);
+  margin-bottom: 52px;
+  font-variant-numeric: tabular-nums;
+}
+.personal-review h2,
+#my-plan h2 {
+  font-size: clamp(22px, 2.2vw, 30px);
+}
+.personal-review small {
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.review-lead,
+.review-history {
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  gap: 4%;
+  padding: clamp(28px, 3.4vw, 50px);
+  border-radius: 30px;
+  background: linear-gradient(115deg, #e6eedf, #f1f1df);
+  align-items: center;
+}
+.review-lead h1 {
+  margin: 13px 0;
+}
+.review-lead article {
+  background: var(--white);
+  border-radius: 22px;
+  padding: 28px 32px;
+  min-width: 0;
+}
+.review-lead article h2 {
+  font-size: 19px;
+}
+.report-numbers {
+  display: flex;
+  gap: 9%;
+  margin: 24px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.report-numbers svg,
+.body-line svg {
+  vertical-align: middle;
+  margin-right: 7px;
+}
+.report-numbers strong {
+  display: block;
+  color: var(--ink);
+  font-size: clamp(18px, 1.75vw, 25px);
+  margin-top: 4px;
+}
+.personal-review .button {
+  min-width: 175px;
+}
+.chart-caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.chart-caption b {
+  color: var(--rust);
+  font-weight: 650;
+  font-size: 18px;
+}
+.plot {
+  position: relative;
+  height: 150px;
+  margin: 26px 0 76px 27px;
+}
+.gridline {
+  position: absolute;
+  width: 100%;
+  height: 0;
+  border-top: 1px dashed var(--line);
+}
+.gridline small {
+  position: absolute;
+  right: calc(100% + 6px);
+  top: -11px;
+  font-size: 12px;
+}
+.plot svg,
+.plot-targets {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.plot-targets {
+  display: flex;
+}
+.plot-targets button {
+  background: none;
+  border: 0;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  color: var(--muted);
+}
+.plot-targets i {
+  position: absolute;
+  left: 50%;
+  translate: -50% -50%;
+  background: var(--white);
+  border: 3px solid var(--green);
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+}
+.plot-targets span {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  top: calc(100% + 12px);
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.plot-targets strong {
+  display: block;
+  font-size: 15px;
+}
+.plot-targets button[aria-pressed="true"] i,
+.plot-targets button:hover i {
+  background: var(--rust);
+  box-shadow: 0 0 0 6px #ad4f2c24;
+  border-color: var(--white);
+  width: 17px;
+  height: 17px;
+}
+.plot-targets button[aria-pressed="true"] span {
+  color: var(--rust);
+}
+.no-series {
+  padding: 30px 0;
+  color: var(--muted);
+}
+.rationale,
+.body-review {
+  margin: 42px 0;
+}
+.section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 20px;
+}
+.personal-review .section-title span {
+  color: var(--rust);
+  font-size: 15px;
+}
+.personal-review a:not(.button) {
+  font-size: 14px;
+  color: var(--green);
+  font-weight: 600;
+}
+.rationale-items,
+.indicator-grid,
+.body-line {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.rationale-items > div {
+  border-top: var(--border);
+  padding: 18px 15px 0 0;
+}
+.rationale-items b,
+.body-line b {
+  font-size: 17px;
+}
+.rationale-items p,
+.indicator-grid p,
+.body-line p,
+.recheck p {
+  font-size: 14px;
+  margin: 7px 0 0;
+}
+.indicator-grid article,
+.body-line {
+  padding: 24px;
+  border: var(--border);
+  border-radius: 20px;
+  background: var(--white);
+}
+.indicator-grid article > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--green);
+  font-weight: 600;
+}
+.indicator-grid strong {
+  display: block;
+  font-size: 30px;
+  line-height: 1.5;
+  margin: 7px 0;
+}
+.indicator-grid progress {
+  width: 100%;
+  height: 7px;
+  border: 0;
+  display: block;
+  appearance: none;
+  background: #e5ece4;
+  border-radius: 20px;
+  overflow: hidden;
+  accent-color: var(--green);
+  margin: 0 0 20px;
+}
+.indicator-grid progress::-webkit-progress-bar {
+  background: #e5ece4;
+}
+.indicator-grid progress::-webkit-progress-value {
+  border-radius: 20px;
+  background: #458067;
+}
+.body-line {
+  margin: 16px 0;
+  gap: 30px;
+  background: #f5f1e6;
+  border-color: #ede8d9;
+}
+.review-history {
+  background: var(--white);
+  border: var(--border);
+}
+.review-history h2 {
+  margin-top: 10px;
+}
+.review-history .choices {
+  flex-wrap: wrap;
+}
+.review-history .reading {
+  min-width: 0;
+  padding: 0 8px;
+}
+.review-history .plot-targets span {
+  font-size: 12px;
+}
+.review-history .plot-targets strong {
+  font-size: 13px;
+}
+.recheck {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 22px 27px;
+  background: var(--soft);
+  border-radius: 18px;
+}
+.recheck div {
+  flex: 1;
+}
+#my-plan {
+  scroll-margin-top: 25px;
+}
+.ops-durations .legend span:nth-child(4)::before {
+  background: #b3b1a6;
+}
+@media (max-width: 960px) {
+  .review-lead,
+  .review-history {
+    gap: 20px;
+    padding: 24px;
+  }
+  .review-lead article {
+    padding: 20px;
+  }
+  .indicator-grid article {
+    padding: 17px;
+  }
+  .review-history {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .review-lead,
+  .indicator-grid,
+  .rationale-items,
+  .body-line {
+    grid-template-columns: 1fr;
+  }
+  .review-lead {
+    padding: 22px 14px 14px;
+    border-radius: 24px;
+  }
+  .review-lead section {
+    padding: 0 7px;
+  }
+  .review-lead article {
+    padding: 18px 15px;
+  }
+  .review-lead h1 {
+    font-size: 26px;
+  }
+  .review-lead .button {
+    width: 100%;
+  }
+  .report-numbers {
+    margin: 20px 0;
+  }
+  .rationale,
+  .body-review {
+    margin: 30px 0;
+  }
+  .rationale-items > div {
+    padding: 14px 0 0;
+  }
+  .indicator-grid,
+  .body-line {
+    gap: 12px;
+  }
+  .body-line {
+    padding: 18px;
+  }
+  .body-line > div + div {
+    border-top: var(--border);
+    padding-top: 12px;
+  }
+  .review-history {
+    padding: 18px 14px;
+  }
+  .review-history .reading {
+    overflow-x: auto;
+    padding-bottom: 5px;
+  }
+  .review-history .plot {
+    min-width: calc(var(--count, 4) * 42px);
+    height: 125px;
+  }
+  .recheck {
+    display: block;
+    padding: 18px;
+  }
+  .recheck p {
+    margin-bottom: 12px;
+  }
+  .recheck svg {
+    display: none;
+  }
+  .plot {
+    height: 130px;
+    margin-left: 20px;
+  }
+  .plot-targets span {
+    font-size: 12px;
+  }
+  .ratings div {
+    gap: 2px;
+  }
+  .ratings button {
+    font-size: 13px;
+    border-radius: 7px;
+  }
+  .portrait-input label {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .portrait-input input {
+    width: 96px;
+  }
+  .new-quiz .work-review small {
+    width: 74px;
+  }
+  .new-quiz .work-review b {
+    font-size: 14px;
+  }
+  .new-quiz .work-track {
+    gap: 3px;
+  }
+}
+
+.focus-action,
+.course-page p.lesson-note {
+  border-left: 3px solid #c57750;
+  border-radius: 0 12px 12px 0;
+  padding: 16px 22px;
+  background: #f6efe3;
+  margin: 20px 0;
+  color: var(--ink);
+}
+.focus-action p {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  .review-history .reading {
+    max-width: 100%;
+  }
+  .review-history > div {
+    min-width: 0;
+  }
+}

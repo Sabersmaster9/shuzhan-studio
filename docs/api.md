@@ -2,6 +2,12 @@
 
 基础 URL 为部署域名，开发时为 `http://localhost:3000`。所有写操作使用 `Content-Type: application/json`，浏览器必须同源；CLI 可以不带 Origin。请求上限 8 KiB。数值必须为 JSON number，拒绝数字字符串、布尔、未知字段与非有限值。仅明确可跳过的字段接受 null。
 
+## 当前主流程 · 综合测评
+
+使用 `POST /api/v1/assessments` 和 `{"schemaVersion":5}` 创建或恢复草稿，`GET /api/v1/me` 的 integratedDraft 与旧有三种草稿独立。所有页面通过 `PUT /api/v1/assessments/:id/steps/integrated` 保存单项，例如 `{"expectedVersion":3,"data":{"tension":[1,null,6,2]}}`。完整字段与类型见 [integrated.ts](../src/domain/integrated.ts)。更换 area 使旧的 tension 与 impact 失效，需要重新填写。选填页必须明确提交空值，缺键表示未作答。
+
+仅在用户点击带入时读取 `GET /api/v1/measurements`。最近一份综合或独立身体测评如有测量值，返回 date 与 body，否则 body 为 null。沿用原提交、支付、练习和历史接口。综合报告 kind 为 course，summary.insights 包括本次分析，details.history 仅在权益有效时提供。详见 [综合报告说明](studio-v9.md)。
+
 ## 会话与错误
 
 `POST /api/v1/sessions`，请求 `{}`。创建匿名用户并设置 HttpOnly Cookie，返回 `{sessionId}`；同一有效会话重复调用不会新建身份。Cookie 创建后 30 天过期。`GET /api/v1/me` 返回 sessionId、draft、latestReportId 与 subscription 摘要。
@@ -36,7 +42,7 @@
 
 ## 工位测评 v6
 
-网页主入口以 `{"schemaVersion":3}` 创建测评。与身体测评各自最多一份活动草稿。GET /api/v1/me 在有工位草稿时附加 deskDraft，原 draft 只表示身体测评。工位草稿含 id、status、schemaVersion、version、answers。恢复到首个缺失的步骤，答完后进入确认页。写入、提交、解锁和打卡复用下文的相同路径。每步按相同名称发送单一字段，例如 `PUT /api/v1/assessments/:id/steps/space` 发送 `{"expectedVersion":2,"data":{"space":"chair"}}`。
+旧版短练入口以 `{"schemaVersion":3}` 创建测评。与身体测评各自最多一份活动草稿。GET /api/v1/me 在有工位草稿时附加 deskDraft，原 draft 只表示身体测评。工位草稿含 id、status、schemaVersion、version、answers。恢复到首个缺失的步骤，答完后进入确认页。写入、提交、解锁和打卡复用下文的相同路径。每步按相同名称发送单一字段，例如 `PUT /api/v1/assessments/:id/steps/space` 发送 `{"expectedVersion":2,"data":{"space":"chair"}}`。
 
 | 步骤   | 取值                          |
 | ------ | ----------------------------- |

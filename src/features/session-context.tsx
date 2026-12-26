@@ -74,6 +74,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 old.data?.sessionId === sessionId
                   ? old.data.account
                   : undefined,
+              integratedDraft:
+                old.data?.sessionId === sessionId
+                  ? old.data.integratedDraft
+                  : undefined,
               courseDraft:
                 old.data?.sessionId === sessionId
                   ? old.data.courseDraft

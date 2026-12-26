@@ -209,7 +209,7 @@ export function Overview({ data: d }: { data: Data }) {
       <div className="ops-grid">
         <section className="ops-panel">
           <h2>问卷进度</h2>
-          <p>各题已保存的份数，可用来定位填写中断的位置。</p>
+          <p>综合测评各题已保存的份数，含主动跳过。</p>
           <Bars
             max={t.started}
             rows={d.progress.map((r, i) => [i + 1 + " · " + r.label, r.n])}
@@ -224,10 +224,12 @@ export function Overview({ data: d }: { data: Data }) {
                 style={{
                   background: t.submitted
                     ? "conic-gradient(#206c55 " +
-                      share(t.ten) +
+                      share(t.five) +
                       "%,#d67a49 0 " +
-                      share(t.ten + t.twelve) +
-                      "%,#9aa766 0)"
+                      share(t.five + t.ten) +
+                      "%,#9aa766 0 " +
+                      share(t.five + t.ten + t.fifteen) +
+                      "%,#b3b1a6 0)"
                     : "#dae3da",
                 }}
               >
@@ -237,9 +239,14 @@ export function Overview({ data: d }: { data: Data }) {
                 </b>
               </div>
               <div className="legend">
-                {[t.ten, t.twelve, t.fifteen].map((v, i) => (
+                {[
+                  t.five,
+                  t.ten,
+                  t.fifteen,
+                  ...(t.twelve ? [t.twelve] : []),
+                ].map((v, i) => (
                   <span key={i}>
-                    {[10, 12, 15][i]} 分钟　{ratio(v, t.submitted)}
+                    {[5, 10, 15, "旧版 12"][i]} 分钟　{ratio(v, t.submitted)}
                   </span>
                 ))}
               </div>

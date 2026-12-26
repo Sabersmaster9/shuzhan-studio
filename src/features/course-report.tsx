@@ -26,7 +26,7 @@ import { Calendar } from "./desk-report";
 import { LessonPlayer, phase } from "./lesson-player";
 
 const feedback = { light: "太轻松", right: "刚刚好", hard: "有点累" };
-const variants = { regular: "原课表", quiet: "全坐姿", quick: "10 分钟版" };
+import { PersonalReview } from "./insights";
 export function CourseExample({
   preview,
   full,
@@ -40,7 +40,7 @@ export function CourseExample({
       <div className="wrap sample-bar">
         <div>
           <b>课表示例 · 体验用</b>
-          <p>笔记本办公 · 肩颈紧 · 每天 12 分钟</p>
+          <p>笔记本办公 · 肩颈紧 · 每天 10 分钟</p>
         </div>
         <div>
           <button aria-pressed={!open} onClick={() => setOpen(false)}>
@@ -86,15 +86,43 @@ export function CourseReport({
   const review = useRef<HTMLDivElement>(null);
   const lesson = full?.days[day - 1] ?? s.first,
     steps = lessonSteps(lesson, routine);
+  const short = full?.days[0].quick?.length ?? 10;
+  const variants = {
+    regular: "原课表",
+    quiet: "全坐姿",
+    quick: short + " 分钟版",
+  };
+  const info = s.insights;
+  const note = info
+    ? [
+        info.when,
+        "本周想" +
+          info.goal +
+          "。" +
+          (info.priority === "release"
+            ? "留意" + info.area + "在练习前后的感觉。"
+            : info.priority === "move"
+              ? "用到腿脚时，留意左右两边的感觉。"
+              : "做几次就歇一歇，轻松呼吸。"),
+        lesson.title === "双腿和脚踝"
+          ? info.context + "今天先活动双腿和脚踝。"
+          : s.tip,
+        lesson.title === "双腿和脚踝"
+          ? "今天多活动腿脚。" + s.rhythm
+          : "回到" + info.area + "，看看这几天的感受。" + s.rhythm,
+        "练完这一节，和第一天比一比。" + info.review,
+      ][day - 1]
+    : null;
   const completedDays = records.filter((r) => r.completedAt);
   const count = completedDays.length;
   const minutes = completedDays.reduce(
-    (sum, r) => sum + (r.routine === "quick" ? 10 : s.duration),
+    (sum, r) => sum + (r.routine === "quick" ? short : s.duration),
     0,
   );
   const record = records.find((r) => r.day === day);
   const prev = records.find((r) => r.day === day - 1);
-  const n = steps.length;
+  const n = steps.length,
+    edge = n === 5 ? 1 : 2;
   const selectDay = (d: number) => {
     choose(d);
     select(records.find((r) => r.day === d)?.routine ?? "regular");
@@ -132,13 +160,16 @@ export function CourseReport({
   return (
     <div className="course-page">
       {!sample && <SignalEvent kind="view" assessmentId={data.assessmentId} />}
-      <div className="course-top">
+      {s.insights && (
+        <PersonalReview data={data} a={s.insights} sample={sample} />
+      )}
+      <div className="course-top" id="my-plan">
         <div>
           <span className="kicker">
             工作日轻运动 ·{" "}
             {s.seated || routine === "quiet" ? "全程坐姿" : "坐姿与站姿"}
           </span>
-          <h1>你的五日课表</h1>
+          {s.insights ? <h2>你的五日课表</h2> : <h1>你的五日课表</h1>}
         </div>
         {full ? (
           <div className="course-meter">
@@ -187,7 +218,7 @@ export function CourseReport({
               unoptimized
               width={480}
               height={480}
-              src={"/quiz/" + moves[steps[2]].art + ".webp"}
+              src={"/quiz/" + moves[steps[edge]].art + ".webp"}
             />
             <div>
               <span className="kicker">
@@ -195,7 +226,7 @@ export function CourseReport({
               </span>
               <h2>{lesson.title}</h2>
               <p>
-                {[...new Set(steps.slice(2, -2))]
+                {[...new Set(steps.slice(edge, -edge))]
                   .slice(0, 3)
                   .map((m) => moves[m].title)
                   .join("、")}
@@ -241,6 +272,7 @@ export function CourseReport({
               />
             </div>
           </div>
+          {note && <p className="lesson-note">{note}</p>}
           {!record?.completedAt && prev?.effort === "light" && (
             <p className="coach">
               上一节比较轻松。这次试试把动作放慢，留意左右两侧的感觉。
@@ -252,13 +284,13 @@ export function CourseReport({
           {!record?.completedAt && prev?.effort === "hard" && (
             <p className="coach">
               上一节你觉得有点累。今天
-              {lesson.quick ? "可以选 10 分钟版，也可以" : "可以"}
+              {lesson.quick ? "可以选 " + short + " 分钟版，也可以" : "可以"}
               少做几次，提早休息。
             </p>
           )}
           <div className="segments">
-            {[0, 2, n - 2].map((start, i) => {
-              const end = [2, n - 2, n][i];
+            {[0, edge, n - edge].map((start, i) => {
+              const end = [edge, n - edge, n][i];
               return (
                 <details key={day + routine + i} open={!full && i === 0}>
                   <summary>
@@ -308,7 +340,7 @@ export function CourseReport({
                       disabled={busy}
                       onClick={() => {
                         selectDay(records.find((r) => !r.completedAt)!.day);
-                        window.scrollTo({ top: 0 });
+                        document.getElementById("my-plan")?.scrollIntoView();
                       }}
                     >
                       看下一节 <ArrowRight size={16} />
@@ -443,7 +475,11 @@ export function CourseCheckout({
                     src={
                       "/quiz/" +
                       [
-                        moves[course.summary.first.steps[2]].art,
+                        moves[
+                          course.summary.first.steps[
+                            course.summary.duration === 5 ? 1 : 2
+                          ]
+                        ].art,
                         "hands",
                         "ankle",
                         "open",

@@ -49,7 +49,7 @@ export function Home({
       const createDraft = () =>
         api<AssessmentDTO>("/api/v1/assessments", {
           method: "POST",
-          data: { schemaVersion: desk ? 4 : 2 },
+          data: { schemaVersion: desk ? 5 : 2 },
         });
       let a: AssessmentDTO;
       try {
@@ -98,9 +98,9 @@ export function Home({
               伸个懒腰吧。
             </h1>
             <p>
-              用 10 到 15 分钟，松松肩、活动腰背。
+              5、10 或 15 分钟，给肩颈松松劲。
               <br />
-              在工位就能练。
+              看看身体的变化，挑一节合适的课。
             </p>
             <Button
               busy={busy}
@@ -109,20 +109,26 @@ export function Home({
             >
               {!ready
                 ? "开始测评"
-                : me?.courseDraft
+                : me?.integratedDraft
                   ? "继续工位测评"
                   : "定制我的课程"}{" "}
               <ArrowRight size={18} />
             </Button>
-            <div className="hero-info">11 个问题 · 约 2 分钟 · 第一节免费</div>
+            <div className="hero-info">18 步 · 身体数据选填 · 首节免费</div>
           </div>
         </section>
-        {(me?.subscription.active || me?.latestReportId || me?.deskDraft) && (
+        {(me?.subscription.active ||
+          me?.latestReportId ||
+          me?.deskDraft ||
+          me?.courseDraft) && (
           <div className="home-resume">
             {me?.latestReportId && (
               <Link href={"/results/" + me.latestReportId}>
                 回到上次的计划 <MoveUpRight size={14} />
               </Link>
+            )}
+            {me?.courseDraft && (
+              <Link href={"/desk/" + me.courseDraft.id}>继续旧版工位测评</Link>
             )}
             {me?.deskDraft && (
               <Link href={"/desk/" + me.deskDraft.id}>继续旧版短练测评</Link>
@@ -150,7 +156,7 @@ export function Home({
           <div className="shelf-heading">
             <h2>挑一节，直接练</h2>
             <Link href="/desk/sample">
-              看五日课表 <ArrowRight size={16} />
+              看报告和课表 <ArrowRight size={16} />
             </Link>
           </div>
           <div className="lesson-shelf">
@@ -192,10 +198,10 @@ export function Home({
         </section>
         <section className="preview-band">
           <div>
-            <span className="kicker">我的五日课表</span>
-            <h2>给工作日留点空闲</h2>
+            <span className="kicker">工作日身体报告</span>
+            <h2>下班前，肩颈最紧</h2>
             <p>
-              旁边有同事，就选全坐姿。电话随时会来，暂停后接着练。不想做的动作，排课时直接跳过。
+              看看这份示例。一天四次体感，一周的睡眠和运动，再加上最长连续坐时，决定这五天练什么、怎么练。
             </p>
             <Link className="button secondary" href="/desk/sample">
               <PlayCircle size={18} />
@@ -203,7 +209,7 @@ export function Home({
             </Link>
           </div>
           <div className="mini-list">
-            {["肩颈舒展", "肩背与双手", "双腿和脚踝"].map((title, i) => (
+            {["肩颈舒展", "重点再练", "双腿和脚踝"].map((title, i) => (
               <div key={title}>
                 <Image
                   width={60}
@@ -216,7 +222,7 @@ export function Home({
                   <small>第 {i + 1} 天</small>
                   <b>{title}</b>
                 </span>
-                <small>12 分钟</small>
+                <small>10 分钟</small>
               </div>
             ))}
           </div>
@@ -224,8 +230,8 @@ export function Home({
       </div>
       <section className="work-wrap body-entry">
         <div>
-          <h2>也想了解身体数据？</h2>
-          <p>看看睡眠、活动量、围度和体重趋势。</p>
+          <h2>想单独看体重和能量？</h2>
+          <p>用独立测评了解能量需求和目标体重情景。</p>
         </div>
         <Button disabled={busy} secondary onClick={() => start(false)}>
           {me?.draft ? "继续我的测评" : "开始身体测评"}

@@ -204,9 +204,14 @@ export default function AccountPage() {
                     进入运营后台 <ArrowRight size={18} />
                   </Link>
                 )}
+                {data?.integratedDraft && (
+                  <Link href={"/desk/" + data.integratedDraft.id}>
+                    继续工位测评
+                  </Link>
+                )}
                 {data?.courseDraft && (
                   <Link href={"/desk/" + data.courseDraft.id}>
-                    继续工位测评 <ArrowRight size={18} />
+                    继续旧版工位测评 <ArrowRight size={18} />
                   </Link>
                 )}
                 {data?.latestReportId && (

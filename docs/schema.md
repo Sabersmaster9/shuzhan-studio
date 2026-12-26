@@ -1,6 +1,6 @@
 # 数据库关系与建模说明
 
-下图为 v8 的关系。此前交付的 [v3 图](assets/schema.svg) 仅作历史对照。
+下图为 v9 的关系。此前交付的 [v3 图](assets/schema.svg) 仅作历史对照。
 
 ```mermaid
 erDiagram
@@ -43,6 +43,7 @@ erDiagram
     int schemaVersion
     jsonb profile
     jsonb desk
+    jsonb integrated
     jsonb course
     jsonb edition
     enum goal
@@ -127,3 +128,9 @@ erDiagram
 ## v8 账户、发布和观察
 
 [运营迁移](../prisma/migrations/202612260004_operations/migration.sql) 使用可选账户保留已有匿名用户的外键。studio_invites 保存授权摘要，login_budgets 计数，studio_editions 记录发布版本，studio_audit 保留操作记录。问卷创建时固定 edition 题面。signals 以课表、种类与日期为复合键，daily_counts 仅存每天的匿名总量。payment_events.granted 标记该事件是否授予权益，refundedAt 表示已退回。旧事件默认不具备退款资格。新增表通过服务端访问。
+
+## v9 综合测评
+
+[迁移脚本](../prisma/migrations/202612260005_integrated/migration.sql) 在单个事务内新增 assessments.integrated。版本 5 为每个用户保留一个独立草稿，历史版本 1 和 2 继续共享身体草稿，3 和 4 各有自己的草稿。新字段在旧版记录上默认为空对象。草稿允许分步保存，数据库检查键、枚举、数值范围、测量和活动对象结构、体感数组长度、动作排除去重。提交还要求 18 个键齐全、累计和连续坐时相容。
+
+答案、分析快照与五条练习记录在同一次事务内提交。旧报告不会用新规则重新排课。趋势只读同一用户且不晚于当前报告的记录，同一毫秒按 UUID 排序。运营后台只汇总综合问卷每步的保存次数，不展示测量值或体感明细。

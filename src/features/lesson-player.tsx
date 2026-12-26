@@ -7,7 +7,11 @@ import { moves, type Motion } from "@/domain/course";
 const stamp = (s: number) =>
   Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 export const phase = (i: number, n: number) =>
-  i < 2 ? "热身" : i >= n - 2 ? "放松" : "重点练习";
+  i < (n === 5 ? 1 : 2)
+    ? "热身"
+    : i >= n - (n === 5 ? 1 : 2)
+      ? "放松"
+      : "重点练习";
 export function LessonPlayer({
   steps,
   title,

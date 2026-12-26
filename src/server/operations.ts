@@ -6,7 +6,7 @@ import { audit, staff } from "./account";
 import { ApiError, body, json } from "./http";
 import { analytics } from "./analytics";
 import { metrics } from "./metrics";
-import { currentEdition } from "./catalog";
+import { currentEdition, readEdition } from "./catalog";
 import { initialCatalog, edition } from "@/domain/studio";
 import { hasAccess } from "@/domain/report";
 const conflict = () =>
@@ -197,7 +197,7 @@ export async function operations(req: NextRequest, s: Session, tab: string) {
             "restore" in payload
               ? payload.restore === 0
                 ? initialCatalog
-                : edition.parse(
+                : readEdition(
                     (
                       await tx.studioEdition.findUnique({
                         where: { version: payload.restore },

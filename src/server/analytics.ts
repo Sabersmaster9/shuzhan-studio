@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { db } from "./db";
 import { ApiError, body, json } from "./http";
 import { requireSession } from "./session";
-import { questions } from "@/domain/course";
+import { integratedQuestions as questions } from "@/domain/integrated";
 const dayMs = 86400000;
 const utcDay = () => new Date(Math.floor(Date.now() / dayMs) * dayMs);
 export async function signal(req: NextRequest) {
@@ -30,7 +30,7 @@ export async function signal(req: NextRequest) {
         id: assessmentId,
         userId,
         status: "submitted",
-        schemaVersion: 4,
+        schemaVersion: { in: [4, 5] },
       },
       select: { id: true },
     });
@@ -63,6 +63,7 @@ type Counts = {
   hard: number;
   light: number;
   right: number;
+  five: number;
   ten: number;
   twelve: number;
   fifteen: number;
@@ -74,8 +75,8 @@ export async function analytics(range: number) {
   const [series, progress, counters, registered, active] = await Promise.all([
     db.$queryRaw<Counts[]>`
  WITH cohort AS (
- SELECT id, ("createdAt" AT TIME ZONE 'UTC')::date AS day, status, course->>'length' AS length,
- ("submittedAt" AT TIME ZONE 'UTC')::date AS completed FROM assessments WHERE "schemaVersion"=4 AND "createdAt">=${from}
+ SELECT id, ("createdAt" AT TIME ZONE 'UTC')::date AS day, status, coalesce(integrated->>'length',course->>'length') AS length,
+ ("submittedAt" AT TIME ZONE 'UTC')::date AS completed FROM assessments WHERE "schemaVersion" IN (4,5) AND "createdAt">=${from}
  ), per_course AS (
  SELECT c.id,bool_or(s.kind='view') viewed,bool_or(s.kind='start') played,bool_or(s.kind='finish') finished,bool_or(s.kind='checkout') checkout,
  bool_or(s.kind='view' AND s.day=c.completed+1) d1
@@ -93,6 +94,7 @@ export async function analytics(range: number) {
  count(*) FILTER(WHERE refunded)::int refunded,
  count(*) FILTER(WHERE d1 AND completed<${today}::date-1)::int d1,count(*) FILTER(WHERE completed<${today}::date-1)::int eligible,
  coalesce(sum(checks),0)::int checks,coalesce(sum(hard),0)::int hard,coalesce(sum(light),0)::int light,coalesce(sum("right"),0)::int "right",
+ count(*) FILTER(WHERE length='5' AND completed IS NOT NULL)::int five,
  count(*) FILTER(WHERE length='10' AND completed IS NOT NULL)::int ten,
  count(*) FILTER(WHERE length='12' AND completed IS NOT NULL)::int twelve,
  count(*) FILTER(WHERE length='15' AND completed IS NOT NULL)::int fifteen
@@ -100,8 +102,8 @@ export async function analytics(range: number) {
  GROUP BY day ORDER BY day`,
     db.$queryRaw<
       { field: string; n: number }[]
-    >`SELECT q.field,count(*)::int n FROM assessments a CROSS JOIN LATERAL jsonb_object_keys(a.course) q(field)
- WHERE "schemaVersion"=4 AND "createdAt">=${from} GROUP BY q.field`,
+    >`SELECT q.field,count(*)::int n FROM assessments a CROSS JOIN LATERAL jsonb_object_keys(a.integrated) q(field)
+ WHERE "schemaVersion"=5 AND "createdAt">=${from} GROUP BY q.field`,
     db.dailyCount.groupBy({
       by: ["kind"],
       where: { day: { gte: from } },
@@ -129,6 +131,7 @@ export async function analytics(range: number) {
     hard: total("hard"),
     light: total("light"),
     right: total("right"),
+    five: total("five"),
     ten: total("ten"),
     twelve: total("twelve"),
     fifteen: total("fifteen"),

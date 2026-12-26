@@ -10,7 +10,7 @@ export default function Page() {
         <Eyebrow>关于舒展</Eyebrow>
         <h1>课表是怎么排的？</h1>
         <p className="lead">
-          每节 10、12 或 15 分钟。先热身，再练你想活动的部位，最后放松。
+          每节 5、10 或 15 分钟。先热身，再练你想活动的部位，最后放松。
         </p>
         <section>
           <h2>为什么先从工作间隙开始？</h2>
@@ -22,8 +22,8 @@ export default function Page() {
             建议减少久坐，用身体活动替代一部分静坐时间，轻强度活动也有益。能离座时可以走几步，暂时不方便时可以试试坐姿活动。
           </p>
           <p>
-            用 11
-            个问题了解你的工作环境、活动习惯和时间。排课时会跳过你不想做的动作。坐姿和站姿动作参考{" "}
+            用 18
+            步了解工作环境、体感变化、身体测量、睡眠和运动习惯。排课时会跳过你不想做的动作。坐姿和站姿动作参考{" "}
             <a href="https://www.nhs.uk/live-well/exercise/strength-exercises/">
               NHS 力量练习
             </a>
@@ -42,6 +42,50 @@ export default function Page() {
               Cochrane 综述
             </a>
             对哪种休息安排有助于预防肌肉骨骼不适的结论仍不确定。请选择稳固无轮椅子，在舒适范围内活动。如有疼痛或头晕立即停止，症状持续请就医。
+          </p>
+        </section>
+        <section>
+          <h2 id="reference">怎样读工作日身体报告？</h2>
+          <p>
+            四个时段的 0–10
+            分来自你对同一部位的回忆。曲线只连接相邻时段的回答，空缺处断开。复测图按提交顺序排列，体重和腰围也展示独立身体测评的记录。自评不能确定症状成因，也无法单独证明跟练效果。
+          </p>
+          <p>
+            按
+            <a href="https://www.who.int/europe/news-room/fact-sheets/item/physical-activity/">
+              世界卫生组织成人活动建议
+            </a>
+            ，每周有氧参考量为中等强度 150–300 分钟或高强度 75–150
+            分钟，或等效组合。我们将高强度分钟数乘 2
+            后与中等强度相加。力量训练另计，参考每周至少 2
+            天。轻运动课时单列。睡眠按
+            <a href="https://www.cdc.gov/sleep/about/index.html">
+              美国 CDC 年龄分组
+            </a>
+            展示，进度条只对照建议下限。
+          </p>
+          <p>
+            BMI 用体重（千克）除以身高（米）的平方。按
+            <a href="https://www.nhc.gov.cn/wjw/c100378/202412/f3f58b54fbeb4c87b14164fac898bf08/files/1736390749000_59785.pdf#page=16">
+              中国成人体重判定标准
+            </a>
+            ，18.5、24、28 是分界值。按
+            <a href="https://www.nice.org.uk/guidance/ng246/chapter/Identifying-and-assessing-overweight-obesity-and-central-adiposity">
+              NICE 腰高比建议
+            </a>
+            ，当 BMI 小于 35 时再用腰围除以同单位身高，观察是否达到
+            0.5。分组使用未舍入数值。孕期请跳过身体测量，肌肉量较大或高龄时需结合实际情况解读。
+          </p>
+          <p>
+            连续坐满一小时、每周有氧不足 150
+            分钟等，会影响腿脚练习的顺序。睡眠短于 7
+            小时、很少运动、紧绷经常干扰工作或只想放松时，采用每分钟动 35
+            秒、休息 25 秒。这些是产品编排规则，未经临床验证。若突然出现持续
+            <a href="https://www.nhs.uk/symptoms/chest-pain/">胸痛</a>或严重
+            <a href="https://www.nhs.uk/symptoms/shortness-of-breath/">
+              呼吸困难
+            </a>
+            ，请立即联系当地急救服务。
           </p>
         </section>
         <section>
@@ -136,7 +180,8 @@ export default function Page() {
         <section>
           <h2>免费与解锁有什么区别？</h2>
           <p>
-            免费摘要包括 BMI
+            综合测评免费提供工作日体感曲线、身体指标、排课说明和第一节课。解锁后可查看五日课表、复测对比、适用的替代课程和练习记录。独立身体测评的免费摘要包括
+            BMI
             和你已填写的目标、运动习惯。新报告额外展示第一天的一个动作。解锁后可查看完整练习安排、保存或撤销打卡、了解能量估算并在适用时查看体重趋势。老报告沿用当时的内容。付费权限由服务端检查，免费响应不包含这些受保护字段。
           </p>
           <p>

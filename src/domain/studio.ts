@@ -1,23 +1,17 @@
 import { z } from "zod";
-import {
-  buildCourse,
-  questions,
-  sampleAnswers,
-  moves,
-  type Motion,
-  type Answers,
-} from "./course";
+import { questions, moves, type Motion } from "./course";
+import { buildIntegrated, demoPortrait, type Portrait } from "./integrated";
 const library: {
   title: string;
   description: string;
   art: string;
-  config: Partial<Answers>;
+  config: Partial<Portrait>;
 }[] = [
   {
     title: "肩颈松一松",
     description: "屏幕看久了，放下鼠标活动肩背。",
     art: "open",
-    config: { area: "shoulders", place: "chair", length: "12" },
+    config: { area: "shoulders", place: "chair", length: "5" },
   },
   {
     title: "唤醒双腿",
@@ -44,7 +38,7 @@ export const trial = z
       .array(motion)
       .refine(
         (steps) =>
-          [10, 12, 15].includes(steps.length) &&
+          [5, 10, 15].includes(steps.length) &&
           steps[0] === "reset" &&
           steps.at(-1) === "rest" &&
           steps.every((m, i) => !i || steps[i - 1] !== m),
@@ -79,7 +73,7 @@ export const initialCatalog: Catalog = {
     title,
     description,
     live: true,
-    steps: buildCourse({ ...sampleAnswers, ...config }).days[0].steps,
+    steps: buildIntegrated({ ...demoPortrait, ...config }).days[0].steps,
   })),
   prompts: questions.map(({ title, hint }) => ({ title, hint })),
 };

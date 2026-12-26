@@ -1,6 +1,6 @@
 import type { Panels } from "@/server/operations";
 import { initialCatalog } from "@/domain/studio";
-import { questions } from "@/domain/course";
+import { integratedQuestions as questions } from "@/domain/integrated";
 export function samplePanels(days: number): Panels {
   const now = new Date("2026-12-20T10:30:00Z").getTime();
   const date = (i: number) => new Date(now - i * 86400000).toISOString();
@@ -23,8 +23,9 @@ export function samplePanels(days: number): Panels {
     submitted = sum("submitted"),
     paid = sum("paid"),
     fraction = (v: number) => Math.round(v * submitted);
-  const ten = fraction(0.28),
-    twelve = fraction(0.47);
+  const five = fraction(0.28),
+    ten = fraction(0.47),
+    twelve = 0;
   const totals = {
     started,
     submitted,
@@ -40,9 +41,10 @@ export function samplePanels(days: number): Panels {
     hard: fraction(0.05),
     light: fraction(0.06),
     right: fraction(0.17),
+    five,
     ten,
     twelve,
-    fifteen: submitted - ten - twelve,
+    fifteen: submitted - ten - five,
   };
   const log = ["发布课程与问卷", "模拟退款", "角色 member → editor"];
   return {
@@ -58,12 +60,7 @@ export function samplePanels(days: number): Panels {
         label: q.name,
         n:
           started -
-          Math.round(
-            (started - submitted) *
-              [0.13, 0.19, 0.25, 0.51, 0.58, 0.6, 0.63, 0.69, 0.71, 0.82, 0.96][
-                i
-              ],
-          ),
+          Math.round((started - submitted) * ((i + 1) / questions.length)),
       })),
     },
     users: {

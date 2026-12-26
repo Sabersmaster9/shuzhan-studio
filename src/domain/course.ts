@@ -1,3 +1,4 @@
+import type { Insights, TrendPoint } from "./integrated";
 import { z } from "zod";
 import { moves as deskMoves, type Routine, type DeskCheck } from "./desk";
 import type { SubscriptionDTO } from "./report";
@@ -297,7 +298,7 @@ export const courseVersion = "studio-workday-v2";
 export function lessonSteps(day: Lesson, r: Routine) {
   return r === "regular" ? day.steps : (day[r] ?? day.steps);
 }
-export function seatedOnly(a: Answers) {
+export function seatedOnly(a: Pick<Answers, "place" | "omit">) {
   return a.place === "chair" || a.omit.includes("stand");
 }
 const themes: Motion[][] = [
@@ -308,8 +309,13 @@ const themes: Motion[][] = [
   ["ankle", "open", "march", "hands"],
 ];
 export function buildCourse(input: Answers) {
-  const a = completeCourse.parse(input),
-    seated = seatedOnly(a),
+  return arrangeCourse(completeCourse.parse(input));
+}
+export function arrangeCourse(
+  a: Omit<Answers, "length"> & { length: Answers["length"] | "5" },
+  custom?: Insights,
+) {
+  const seated = seatedOnly(a),
     minutes = Number(a.length),
     target = focus[a.area];
   const avoid = new Set<Motion>();
@@ -318,7 +324,42 @@ export function buildCourse(input: Answers) {
   if (a.omit.includes("lift")) avoid.add("march");
   if (a.habit === "new") avoid.add("rise");
   if (a.place !== "walk") avoid.add("walk");
-  const days = themes.map((theme, i): Lesson => {
+  const topics = [
+    { name: target.title, lead: target.priority },
+    { name: "肩背与双手", lead: themes[1] },
+    { name: "双腿和脚踝", lead: themes[2] },
+    { name: "上身舒展", lead: themes[3] },
+    { name: "全身放松", lead: themes[4] },
+  ];
+  if (custom) {
+    const { priority, legsFirst, second } = custom;
+    const legs = topics[2],
+      upper = topics[1];
+    const repeat: Motion[] = [
+      ...target.priority.slice(1, 2),
+      target.priority[0],
+      "hands",
+      ...target.priority.slice(2),
+      "open",
+    ];
+    topics[1] = {
+      name: second,
+      lead:
+        priority === "release"
+          ? repeat
+          : priority === "move"
+            ? ["march", "ankle", "open"]
+            : ["ankle", "open", "hands"],
+    };
+    topics[2] = priority === "move" ? upper : legsFirst ? legs : upper;
+    topics[3] =
+      priority === "move"
+        ? { name: "回到重点", lead: target.priority }
+        : legsFirst
+          ? upper
+          : legs;
+  }
+  const days = topics.map(({ name, lead: theme }, i): Lesson => {
     function arrange(n: number, chair: boolean) {
       const allowed = (m: Motion) =>
         !avoid.has(m) && !(chair && ["rise", "walk", "calf"].includes(m));
@@ -332,7 +373,7 @@ export function buildCourse(input: Answers) {
         "reset",
       ];
       // Keep standing work together so people don't have to get up and sit down between sets.
-      const lead = (i === 0 ? target.priority : theme).filter(
+      const lead = theme.filter(
         (m) => allowed(m) && !["rise", "walk", "calf"].includes(m),
       );
       const start: Motion[] = [
@@ -350,6 +391,18 @@ export function buildCourse(input: Answers) {
           : a.habit === "new"
             ? ["calf"]
             : ["rise", "calf"];
+      if (n === 5) {
+        const short: Motion[] = ["reset"];
+        const pool = [...lead, ...alternates];
+        for (let j = 0; j < 3; j++) {
+          const next =
+            j === 2 && standing.length
+              ? standing[0]
+              : pool.find((m) => !short.includes(m))!;
+          short.push(next);
+        }
+        return [...short, "rest" as const];
+      }
       const middle: Motion[] = [];
       const core = [
         ...lead.slice(0, 2),
@@ -368,19 +421,14 @@ export function buildCourse(input: Answers) {
       return [...start, ...middle, ...ending];
     }
     const steps = arrange(minutes, seated);
-    const names = [
-      target.title,
-      "肩背与双手",
-      "双腿和脚踝",
-      "上身舒展",
-      "全身放松",
-    ];
     return {
       day: i + 1,
-      title: names[i],
+      title: name,
       steps,
       ...(!seated ? { quiet: arrange(minutes, true) } : {}),
-      ...(minutes > 10 ? { quick: arrange(10, seated) } : {}),
+      ...(minutes > (custom ? 5 : 10)
+        ? { quick: arrange(custom ? 5 : 10, seated) }
+        : {}),
     };
   });
   const omit = label(
@@ -393,7 +441,7 @@ export function buildCourse(input: Answers) {
       label: target.title,
       duration: minutes,
       seated,
-      active: a.pace === "easy" ? 35 : 45,
+      active: custom?.active ?? (a.pace === "easy" ? 35 : 45),
       first: days[0],
       daily: clockLabel(a.daily),
       longest: clockLabel(a.longest),
@@ -409,13 +457,16 @@ export function buildCourse(input: Answers) {
     days,
   };
 }
-export type Course = ReturnType<typeof buildCourse>;
+export type Course = ReturnType<typeof buildCourse> & {
+  summary: { insights?: Insights };
+};
 export function publicCourse(
   assessmentId: string,
   p: Course,
   subscription: SubscriptionDTO,
   computedAt: string,
   checkins: Check[],
+  history: TrendPoint[] = [],
 ) {
   const { first, ...summary } = p.summary;
   const shared = {
@@ -430,7 +481,12 @@ export function publicCourse(
     benefits: [
       "5 节完整课，按你的时间和场地编排",
       ...(summary.seated ? [] : ["临时不方便起身，可换全坐姿版"]),
-      ...(summary.duration > 10 ? ["时间紧时换成 10 分钟版"] : []),
+      ...(first.quick
+        ? ["时间紧时换成 " + first.quick.length + " 分钟版"]
+        : []),
+      ...(summary.insights
+        ? ["对照历次测评，回看体感、连续坐时和身体变化"]
+        : []),
       "记录每次感受，回看练习进度",
       "把课程加进自己的日历",
     ],
@@ -440,7 +496,12 @@ export function publicCourse(
         ...shared,
         access: "full" as const,
         locked: false as const,
-        details: { days: p.days, algorithmVersion: p.version, checkins },
+        details: {
+          days: p.days,
+          algorithmVersion: p.version,
+          checkins,
+          ...(summary.insights ? { history } : {}),
+        },
       }
     : { ...shared, access: "preview" as const, locked: true as const };
 }

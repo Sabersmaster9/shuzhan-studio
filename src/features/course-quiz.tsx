@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, PenLine } from "lucide-react";
 import {
   questions as baseQuestions,
-  label,
   clockLabel,
   type CourseDraft,
   type Answers,
@@ -14,7 +13,18 @@ import {
 import { Button, ErrorNotice } from "./ui";
 import { useSessionResource } from "./session-context";
 import { api, RequestError } from "./api";
-type Value = Answers[keyof Answers];
+import {
+  integratedQuestions,
+  areas,
+  type Portrait,
+  type Question,
+  type IntegratedDraft,
+} from "@/domain/integrated";
+import { PortraitFields, answerLabel } from "./portrait-fields";
+type Value = Portrait[keyof Portrait] | "12" | "stop";
+type Responses = Partial<
+  Omit<Portrait, "length"> & { length: Portrait["length"] | "12" }
+>;
 function TimeInput({
   initial,
   day,
@@ -102,20 +112,27 @@ export function CourseQuiz({
   initial,
   reload,
 }: {
-  initial: CourseDraft;
+  initial: CourseDraft | IntegratedDraft;
   reload: () => void;
 }) {
-  const questions = baseQuestions.map((q, i) => ({
+  const combined = initial.schemaVersion === 5;
+  const questions: Question[] = (
+    combined ? integratedQuestions : baseQuestions
+  ).map((q) => ({
     ...q,
-    ...initial.edition?.prompts[i],
+    ...initial.edition?.prompts[
+      baseQuestions.findIndex((b) => b.field === q.field)
+    ],
   }));
   const [draft, setDraft] = useState(initial);
   const first = questions.findIndex(
-    (q) => initial.answers[q.field] === undefined,
+    (q) => (initial.answers as Responses)[q.field] === undefined,
   );
   const [index, setIndex] = useState(first < 0 ? questions.length : first);
   const [value, set] = useState<Value | undefined>(
-    questions[index] ? draft.answers[questions[index].field] : undefined,
+    questions[index]
+      ? (draft.answers as Responses)[questions[index].field]
+      : undefined,
   );
   const [busy, working] = useState(false),
     [error, fail] = useState<unknown>();
@@ -124,14 +141,23 @@ export function CourseQuiz({
   const router = useRouter(),
     session = useSessionResource();
   const q = questions[index],
-    a = draft.answers;
+    a: Responses = draft.answers;
   const longest = q?.field === "longest" ? value : a.longest;
   const daily = q?.field === "daily" ? value : a.daily;
   const mismatch =
-    typeof daily === "number" && typeof longest === "number" && longest > daily;
+    typeof daily === "number" &&
+    typeof longest === "number" &&
+    (longest > daily || (combined && longest === 0 && daily > 0));
   const conflict = error instanceof RequestError && error.status === 409;
-  const group =
-    index < 2
+  const group = combined
+    ? index < 3
+      ? "工作环境"
+      : index < 8
+        ? "久坐与体感"
+        : index < 11
+          ? "身体与活动"
+          : "练习安排"
+    : index < 2
       ? "工作环境"
       : index < 6
         ? "坐了多久"
@@ -151,6 +177,8 @@ export function CourseQuiz({
   const locked =
     busy ||
     conflict ||
+    (!q && questions.some((p) => a[p.field] === undefined)) ||
+    value === "stop" ||
     (!!q && value === undefined) ||
     (mismatch && (!q || q.field === "longest"));
   async function next() {
@@ -168,14 +196,26 @@ export function CourseQuiz({
         router.replace("/results/" + draft.id);
         return;
       }
-      const saved = await api<CourseDraft>(url + "/steps/" + q.field, {
-        method: "PUT",
-        data: { expectedVersion: draft.version, data: { [q.field]: value } },
-      });
+      const saved = await api<CourseDraft | IntegratedDraft>(
+        url + "/steps/" + (combined ? "integrated" : q.field),
+        {
+          method: "PUT",
+          data: { expectedVersion: draft.version, data: { [q.field]: value } },
+        },
+      );
       setDraft(saved);
+      if (editing && saved.schemaVersion === 5) {
+        const missing = questions.findIndex(
+          (p) => saved.answers[p.field] === undefined,
+        );
+        if (missing !== -1) {
+          go(missing, true, saved.answers);
+          return;
+        }
+      }
       go(
         mismatch && q.field === "daily"
-          ? 3
+          ? questions.findIndex((p) => p.field === "longest")
           : editing
             ? questions.length
             : index + 1,
@@ -228,7 +268,9 @@ export function CourseQuiz({
         />
         <section>
           <h1 tabIndex={-1} ref={title}>
-            {q?.title ?? "你的工作日"}
+            {q?.field === "tension" && a.area
+              ? "上一个工作日，" + areas[a.area] + "的紧绷感怎么变？"
+              : (q?.title ?? "你的工作日")}
           </h1>
           <p>{q?.hint ?? "选一行就能修改。第一节课免费，可以反复练。"}</p>
           {q ? (
@@ -237,6 +279,15 @@ export function CourseQuiz({
                 <TimeInput
                   initial={a[q.field]}
                   day={q.field === "daily"}
+                  onChange={set}
+                />
+              ) : q.field === "tension" ||
+                q.field === "body" ||
+                q.field === "training" ||
+                q.field === "sleepHours" ? (
+                <PortraitFields
+                  field={q.field}
+                  initial={a[q.field]}
                   onChange={set}
                 />
               ) : q.field === "omit" ? (
@@ -297,20 +348,40 @@ export function CourseQuiz({
                   onClick={() => go(i, true)}
                 >
                   <small>{p.name}</small>
-                  <b>{label(p, a[p.field])}</b>
+                  <b>{answerLabel(p, a[p.field])}</b>
                   <PenLine size={15} />
                 </button>
               ))}
             </div>
           )}
+          {combined &&
+            q?.field === "area" &&
+            a.area &&
+            value !== a.area &&
+            a.tension && (
+              <p role="status">更换部位后，需要重新填写体感和工作影响。</p>
+            )}
+          {value === "stop" && (
+            <p role="alert">
+              今天先不排课。请向医务人员确认适合的活动。如突然出现持续胸痛或严重呼吸困难，请立即联系当地急救服务。{" "}
+              <Link href="/">返回首页</Link>
+            </p>
+          )}
           {mismatch && (
-            <p role="alert">这次连续坐的时间超过了全天总量。请核对两项时间。</p>
+            <p role="alert">
+              有坐下时，最长一次应大于零，且不超过全天坐时。请核对两项时间。
+            </p>
           )}
           {q?.field === "longest" && typeof daily === "number" && (
             <button
               disabled={busy}
               className="plain adjust"
-              onClick={() => go(2, editing)}
+              onClick={() =>
+                go(
+                  questions.findIndex((p) => p.field === "daily"),
+                  editing,
+                )
+              }
             >
               全天共 {clockLabel(daily)} · 修改
             </button>
@@ -328,7 +399,9 @@ export function CourseQuiz({
                 : index === questions.length - 1
                   ? "核对资料"
                   : "下一步"
-              : "查看我的第一节课"}
+              : combined
+                ? "查看报告和第一节课"
+                : "查看我的第一节课"}
             <ArrowRight size={18} />
           </Button>
           <small className="work-foot">

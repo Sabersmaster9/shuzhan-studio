@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-test("start without a session, pause and finish twelve minutes without writing", async ({
+test("start without a session, pause and finish five minutes without writing", async ({
   page,
 }) => {
   await page.clock.install();
@@ -17,7 +17,7 @@ test("start without a session, pause and finish twelve minutes without writing",
   await page.getByRole("button", { name: "跟练肩颈松一松" }).click();
   await expect(player).toContainText("歇一会儿");
   await player.getByRole("button", { name: "继续" }).click();
-  await page.clock.fastForward(675000);
+  await page.clock.fastForward(255000);
   await expect(player).toContainText("今天就练到这儿");
   await player.getByRole("button", { name: "结束练习" }).click();
   expect((await page.request.get("/api/v1/me")).status()).toBe(401);
@@ -103,6 +103,9 @@ test("personalized course, custom bout, review, unlock and feedback", async ({
   await button("定制我的课程").click();
   await radio(/肩膀和脖子/);
   await radio(/笔记本/);
+  await page.getByRole("radio", { name: /不确定/ }).check();
+  await expect(button("下一步")).toBeDisabled();
+  await radio(/已满 18/);
   await button("8 小时").click();
   await next();
   await page.getByLabel("小时", { exact: true }).fill("9");
@@ -115,18 +118,42 @@ test("personalized course, custom bout, review, unlock and feedback", async ({
   await page.goto("/");
   await button("继续工位测评").click();
   await radio(/超过一小时/);
+  for (const [i, v] of [2, 4, 7, 3].entries())
+    await page
+      .locator(".ratings")
+      .nth(i)
+      .getByRole("button", { name: String(v), exact: true })
+      .click();
+  await next();
+  await radio(/1 或 2 天/);
+  await page.getByLabel("身高", { exact: true }).fill("165");
+  await page.getByLabel("体重", { exact: true }).fill("62.5");
+  await page.getByLabel("腰围", { exact: true }).fill("78");
+  await next();
+  await page.getByLabel("每天平均睡眠").fill("6.5");
+  await next();
+  await page.getByLabel(/中等强度/).fill("80");
+  await page.getByLabel(/高强度/).fill("10");
+  await page.getByLabel(/力量训练/).fill("1");
+  await next();
   await radio(/没什么阻碍/);
   await radio(/一段路/);
   await page.getByRole("checkbox", { name: "转头" }).check();
   await next();
   await radio(/每周 1/);
-  await radio(/慢慢来/);
-  await page.getByRole("radio", { name: "12 分钟" }).check();
+  await radio(/多动一动/);
+  await radio(/连贯一点/);
+  await page.getByRole("radio", { name: "5 分钟", exact: true }).check();
   await button("核对资料").click();
   await page.getByRole("button", { name: /单次时长/ }).click();
   await page.getByRole("radio", { name: "15 分钟" }).check();
   await button("保存修改").click();
-  await button("查看我的第一节课").click();
+  await button("查看报告和第一节课").click();
+  await expect(page.locator(".personal-review")).toContainText(
+    "下班时，肩颈最紧",
+  );
+  await expect(page.locator(".personal-review")).toContainText("还差 50 分钟");
+  await expect(page.locator(".featured-class")).toContainText("35 秒");
   await expect(page.locator(".desk-notes")).toContainText("41%");
   await expect(page.locator(".figures")).toContainText("3 小时 17 分钟");
   await expect(page.locator(".segments")).not.toContainText("轻轻转头");
@@ -145,8 +172,8 @@ test("personalized course, custom bout, review, unlock and feedback", async ({
   await page.locator(".days-strip button").first().click();
   await button("撤销记录").click();
   await expect(page.locator(".course-meter")).toContainText("已完成 0 / 5 节");
-  await button("10 分钟版").click();
-  await expect(page.locator(".featured-class")).toContainText("10 分钟");
+  await button("5 分钟版").click();
+  await expect(page.locator(".featured-class")).toContainText("5 分钟");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

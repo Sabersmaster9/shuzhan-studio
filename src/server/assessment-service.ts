@@ -1,4 +1,13 @@
 import {
+  buildIntegrated,
+  integratedSchema,
+  completeIntegrated,
+  integratedVersion,
+  trendPoint,
+  type IntegratedDraft,
+  type Portrait,
+} from "@/domain/integrated";
+import {
   buildCourse,
   publicCourse,
   completeCourse,
@@ -83,9 +92,96 @@ function courseDTO(a: Assessment): CourseDraft {
     answers: courseSchema.partial().parse(a.course),
   };
 }
+function integratedDTO(a: Assessment): IntegratedDraft {
+  return {
+    id: a.id,
+    status: a.status,
+    version: a.version,
+    schemaVersion: 5,
+    ...(a.edition ? { edition: a.edition as IntegratedDraft["edition"] } : {}),
+    answers: integratedSchema.partial().parse(a.integrated),
+  };
+}
+export async function recentBody(userId: string) {
+  const row = await db.assessment.findFirst({
+    where: { userId, status: "submitted", schemaVersion: { in: [1, 2, 5] } },
+    orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+    select: {
+      age: true,
+      heightCm: true,
+      weightKg: true,
+      profile: true,
+      integrated: true,
+      schemaVersion: true,
+      submittedAt: true,
+    },
+  });
+  if (!row) return { body: null };
+  const body =
+    row.schemaVersion === 5
+      ? completeIntegrated.parse(row.integrated).body
+      : {
+          age: row.age,
+          heightCm: Number(row.heightCm),
+          weightKg: Number(row.weightKg),
+          waistCm: profileSchema.partial().parse(row.profile).waistCm ?? null,
+        };
+  return {
+    date: row.submittedAt,
+    body: Object.values(body).some((n) => n !== null) ? body : null,
+  };
+}
+async function trendHistory(
+  userId: string,
+  id: string,
+  date: Date,
+  latest: Portrait,
+) {
+  const rows = await db.assessment.findMany({
+    where: {
+      userId,
+      status: "submitted",
+      schemaVersion: { in: [1, 2, 5] },
+      OR: [
+        { submittedAt: { lt: date } },
+        { submittedAt: date, id: { lt: id } },
+      ],
+    },
+    orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+    select: {
+      integrated: true,
+      submittedAt: true,
+      schemaVersion: true,
+      weightKg: true,
+      profile: true,
+    },
+    take: 7,
+  });
+  return [
+    ...rows.reverse().map((r) =>
+      r.schemaVersion !== 5
+        ? {
+            date: r.submittedAt!.toISOString(),
+            source: "body" as const,
+            weight: r.weightKg?.toNumber() ?? null,
+            waist: profileSchema.partial().parse(r.profile).waistCm ?? null,
+            sleep: null,
+            longest: null,
+            tension: null,
+          }
+        : trendPoint(
+            completeIntegrated.parse(r.integrated),
+            r.submittedAt!.toISOString(),
+            latest.area,
+          ),
+    ),
+    trendPoint(latest, date.toISOString(), latest.area),
+  ];
+}
 export function assessmentDTO(
   a: Assessment,
-): AssessmentDTO | DeskDraft | CourseDraft {
+): AssessmentDTO | DeskDraft | CourseDraft | IntegratedDraft {
+  if (a.schemaVersion === 5) return integratedDTO(a);
   if (a.schemaVersion === 4) return courseDTO(a);
   if (a.schemaVersion === 3) return deskDTO(a);
   const answers = answersOf(a);
@@ -109,7 +205,7 @@ export async function ownedAssessment(userId: string, id: string) {
 }
 export async function startAssessment(
   userId: string,
-  schemaVersion: 1 | 2 | 3 | 4 = 1,
+  schemaVersion: 1 | 2 | 3 | 4 | 5 = 1,
 ) {
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
@@ -121,7 +217,7 @@ export async function startAssessment(
       },
     });
     if (current) return assessmentDTO(current);
-    const published = schemaVersion === 4 ? await currentEdition(tx) : null;
+    const published = schemaVersion >= 4 ? await currentEdition(tx) : null;
     return assessmentDTO(
       await tx.assessment.create({
         data: {
@@ -157,6 +253,45 @@ export async function saveStep(
   input: unknown,
 ) {
   uuid(id);
+  if (stepKey === "integrated") {
+    const { expectedVersion, data } = z
+      .object({
+        expectedVersion: versionSchema,
+        data: integratedSchema
+          .partial()
+          .refine((obj) => Object.keys(obj).length === 1),
+      })
+      .strict()
+      .parse(input);
+    return db.$transaction(async (tx) => {
+      const a = await lockAssessment(tx, userId, id);
+      if (a.schemaVersion !== 5 || a.status !== "draft")
+        throw new ApiError(409, "SCHEMA_MISMATCH", "请重新打开这份测评。");
+      const current = integratedDTO(a);
+      const merged = integratedSchema
+        .partial()
+        .parse({ ...current.answers, ...data });
+      // These answers describe a specific area, so never relabel an old observation.
+      if (data.area && data.area !== current.answers.area) {
+        delete merged.tension;
+        delete merged.impact;
+      }
+      if (JSON.stringify(merged) === JSON.stringify(current.answers))
+        return current;
+      if (a.version !== expectedVersion)
+        throw new ApiError(
+          409,
+          "VERSION_CONFLICT",
+          "另一页已修改答案，请重新载入。",
+        );
+      return integratedDTO(
+        await tx.assessment.update({
+          where: { id },
+          data: { integrated: merged, version: { increment: 1 } },
+        }),
+      );
+    });
+  }
   if (Object.hasOwn(courseSchema.shape, stepKey)) {
     const field = stepKey as keyof typeof courseSchema.shape;
     const { expectedVersion, data } = z
@@ -287,7 +422,7 @@ export async function submitAssessment(
         "VERSION_CONFLICT",
         "答案已更新，请检查最新答案后重新提交。",
       );
-    if (a.schemaVersion === 3 || a.schemaVersion === 4) {
+    if (a.schemaVersion >= 3) {
       const { answers, plan } = workSnapshot(a);
       const now = new Date();
       await tx.assessmentResult.create({
@@ -349,7 +484,10 @@ export async function getResult(userId: string, id: string) {
   ]);
   if (!result)
     throw new ApiError(409, "NOT_SUBMITTED", "请先完成测评并生成报告。");
-  if (result.algorithmVersion === courseVersion)
+  if (
+    result.algorithmVersion === courseVersion ||
+    result.algorithmVersion === integratedVersion
+  )
     return publicCourse(
       id,
       result.report as unknown as Course,
@@ -359,6 +497,15 @@ export async function getResult(userId: string, id: string) {
       },
       result.computedAt.toISOString(),
       result.checkins.map(checkDTO),
+      result.algorithmVersion === integratedVersion &&
+        hasAccess(sub, new Date())
+        ? await trendHistory(
+            userId,
+            id,
+            result.computedAt,
+            completeIntegrated.parse(result.inputSnapshot),
+          )
+        : [],
     );
   if (result.algorithmVersion === deskVersion)
     return deskResult(
@@ -400,10 +547,12 @@ export async function me(userId: string, sessionId: string) {
   ]);
   const draft = drafts.find((d) => d.schemaVersion <= 2),
     desk = drafts.find((d) => d.schemaVersion === 3),
+    combined = drafts.find((d) => d.schemaVersion === 5),
     course = drafts.find((d) => d.schemaVersion === 4);
   return {
     sessionId,
     ...(account ? { account: { ...account, code: userId.slice(0, 8) } } : {}),
+    ...(combined ? { integratedDraft: integratedDTO(combined) } : {}),
     ...(course ? { courseDraft: courseDTO(course) } : {}),
     ...(desk ? { deskDraft: deskDTO(desk) } : {}),
     draft: draft ? assessmentDTO(draft) : null,
@@ -454,7 +603,7 @@ export async function setPracticeCheck(
     const a = await lockAssessment(tx, userId, id);
     const desk = a.schemaVersion >= 3;
     const check =
-      a.schemaVersion === 4
+      a.schemaVersion >= 4
         ? checkSchema
             .extend({
               routine: routineSchema.optional(),
@@ -477,6 +626,15 @@ export async function setPracticeCheck(
       completed && "effort" in check
         ? (effortSchema.nullish().parse(check.effort) ?? null)
         : null;
+    if (a.schemaVersion === 5 && routine) {
+      const answers = completeIntegrated.parse(a.integrated);
+      if (
+        (routine === "quiet" &&
+          (answers.place === "chair" || answers.omit.includes("stand"))) ||
+        (routine === "quick" && answers.length === "5")
+      )
+        throw new ApiError(422, "INVALID_ROUTINE", "这节课没有这个选项。");
+    }
     if (a.schemaVersion === 4 && routine) {
       const answers = completeCourse.parse(a.course);
       if (
@@ -569,7 +727,7 @@ export async function reportHistory(userId: string, before?: string) {
             id: row.id,
             submittedAt: row.submittedAt!.toISOString(),
             kind:
-              row.schemaVersion === 4 ? ("course" as const) : ("desk" as const),
+              row.schemaVersion >= 4 ? ("course" as const) : ("desk" as const),
           }
         : {
             id: row.id,
@@ -584,6 +742,10 @@ export async function reportHistory(userId: string, before?: string) {
 }
 
 function workSnapshot(a: Assessment) {
+  if (a.schemaVersion === 5) {
+    const answers = completeIntegrated.parse(a.integrated);
+    return { answers, plan: buildIntegrated(answers) };
+  }
   if (a.schemaVersion === 4) {
     const answers = completeCourse.parse(a.course);
     return { answers, plan: buildCourse(answers) };

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { edition, trialArt } from "@/domain/studio";
+import { integratedQuestions } from "@/domain/integrated";
 import { moves, questions, type Motion } from "@/domain/course";
 import type { Panels } from "@/server/operations";
 import { LessonPlayer } from "../lesson-player";
@@ -23,7 +24,10 @@ export function Editor({
     [index, pick] = useState(0);
   const item = data.trials[index],
     prompt = data.prompts[index],
-    q = questions[index];
+    q =
+      integratedQuestions.find(
+        (item) => item.field === questions[index]?.field,
+      ) ?? questions[index];
   const trial = (patch: Partial<typeof item>) =>
     set({
       ...data,
@@ -186,7 +190,10 @@ export function Editor({
                   {!q.options.length && <div>小时　 /　分钟　 /　没留意</div>}
                   {q.field === "omit" && <div>都可以</div>}
                 </div>
-                <small>只调整表述，保留原有题意、选项和校验规则。</small>
+                <small>
+                  可编辑 11 道通用题。安全确认、体感和身体数据等 7
+                  道题由测评版本管理。
+                </small>
               </>
             )}
           </fieldset>

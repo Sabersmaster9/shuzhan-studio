@@ -14,7 +14,7 @@ const { values } = parseArgs({
 });
 if (!values["base-url"] || !values["create-demo-records"]) {
   console.error(
-    "Usage: node scripts/verify-live.mjs --base-url https://your-deployment --create-demo-records [--out .local/live-check]\nCreates three synthetic identities, five completed assessments and three demo payment events. Requires demo payments; never resets or deletes a database.",
+    "Usage: node scripts/verify-live.mjs --base-url https://your-deployment --create-demo-records [--out .local/live-check]\nCreates three synthetic identities, seven completed assessments and three demo payment events. Requires demo payments; never resets or deletes a database.",
   );
   process.exit(2);
 }
@@ -505,6 +505,74 @@ try {
   });
   passed(
     "active entitlement, five courses, exclusions, variants and optional effort",
+  );
+  async function assessPortrait(length, area) {
+    let { data: draft } = await request(
+      resetOwner,
+      deskRoot,
+      "POST",
+      { schemaVersion: 5 },
+      201,
+    );
+    const path = deskRoot + "/" + draft.id;
+    const answers = {
+      area,
+      station: "laptop",
+      ready: "ok",
+      daily: 480,
+      longest: 197,
+      breaks: "rare",
+      tension: [2, 4, 7, 3],
+      impact: "some",
+      body: { age: 32, heightCm: 165, weightKg: 62.5, waistCm: 78 },
+      sleepHours: 6.5,
+      training: { moderateMinutes: 80, vigorousMinutes: 10, strengthDays: 1 },
+      barrier: "meetings",
+      place: "walk",
+      omit: ["neck"],
+      habit: "sometimes",
+      priority: "release",
+      pace: "steady",
+      length,
+    };
+    for (const [key, value] of Object.entries(answers)) {
+      ({ data: draft } = await request(
+        resetOwner,
+        path + "/steps/integrated",
+        "PUT",
+        { expectedVersion: draft.version, data: { [key]: value } },
+      ));
+    }
+    await request(resetOwner, path + "/submit", "POST", {
+      expectedVersion: draft.version,
+    });
+    return path;
+  }
+  const firstPortrait = await assessPortrait("10", "shoulders");
+  const firstPlan = (await request(resetOwner, firstPortrait + "/result")).data;
+  assert.equal(firstPlan.details.algorithmVersion, "studio-workday-v3");
+  assert.equal(firstPlan.summary.insights.aerobic, 100);
+  assert.equal(firstPlan.summary.active, 35);
+  assert.equal(firstPlan.details.days[0].quick.length, 5);
+  assert.equal(firstPlan.details.history.length, 1);
+  passed(
+    "18 integrated answers, 100 aerobic equivalent minutes, rest adjustment and 5-minute alternative",
+  );
+  const secondPortrait = await assessPortrait("5", "hands");
+  const secondPlan = (await request(resetOwner, secondPortrait + "/result"))
+    .data;
+  assert.deepEqual(
+    secondPlan.details.history.map((r) => r.tension),
+    [null, 7],
+  );
+  assert.equal(secondPlan.details.days[0].steps.length, 5);
+  assert.equal(
+    (await request(resetOwner, firstPortrait + "/result")).data.details.history
+      .length,
+    1,
+  );
+  passed(
+    "five-minute plan, observation history as of submission, area separation",
   );
   const crossOrigin = await raw("/api/v1/sessions", {
     method: "POST",

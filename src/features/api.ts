@@ -50,6 +50,7 @@ export async function api<T>(
 }
 export type Me = {
   account?: import("@/domain/studio").Account;
+  integratedDraft?: import("@/domain/integrated").IntegratedDraft;
   courseDraft?: import("@/domain/course").CourseDraft;
   deskDraft?: import("@/domain/desk").DeskDraft;
   sessionId: string;

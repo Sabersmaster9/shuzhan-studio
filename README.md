@@ -2,6 +2,14 @@
 
 [![Quality checks](https://github.com/Sabersmaster9/shuzhan-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Sabersmaster9/shuzhan-studio/actions/workflows/ci.yml)
 
+**v9 · 工作日身体报告与个性化课表**
+
+[查看完整示例](https://shuzhan-studio.onrender.com/desk/sample) · [测评及排课规则](docs/studio-v9.md) · [规则测试](tests/unit/integrated.test.ts)
+
+- 同一次测评覆盖工作方式、坐时、紧绷变化、工作影响、身体测量、睡眠与活动。测量值可跳过，也可主动带入最近一次的记录。
+- 体感曲线只连接相邻回答。会员可回看最多八份测评，体重和腰围兼容独立身体测评，体感只对照同一部位。
+- 课程调整为 5、10、15 分钟。可以在报告中核对排课依据，免费体验首节。会员权益和支付仍用模拟流程。
+
 **v8 · 账户、运营后台与性能测量**
 
 [用户端](https://shuzhan-studio.onrender.com/) · [账户](https://shuzhan-studio.onrender.com/account) · [运营工作台](https://shuzhan-studio.onrender.com/admin) · [使用与部署说明](docs/operations.md) · [性能测量原始记录](docs/evidence/benchmark-v8.json)

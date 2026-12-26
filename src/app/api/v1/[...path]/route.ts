@@ -8,6 +8,7 @@ import {
   getResult,
   reportHistory,
   me,
+  recentBody,
   ownedAssessment,
   saveStep,
   setPracticeCheck,
@@ -72,6 +73,8 @@ async function route(request: NextRequest, context: Context) {
     const session = await requireSession(request);
     if (resource === "admin" && path.length === 2)
       return operations(request, session, id);
+    if (resource === "measurements" && path.length === 1 && method === "GET")
+      return json(await recentBody(session.userId));
     if (resource === "me" && path.length === 1 && method === "GET")
       return json(await me(session.userId, session.id));
     if (resource === "assessments") {
@@ -84,7 +87,13 @@ async function route(request: NextRequest, context: Context) {
         const { schemaVersion } = z
           .object({
             schemaVersion: z
-              .union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
+              .union([
+                z.literal(1),
+                z.literal(2),
+                z.literal(3),
+                z.literal(4),
+                z.literal(5),
+              ])
               .optional(),
           })
           .strict()

@@ -1279,3 +1279,96 @@ it("publishes a version without changing drafts, measures a course and refunds o
     await db.studioAudit.deleteMany({ where: { actor: owner.userId } });
   }
 }, 30000);
+
+import { demoPortrait, integratedQuestions } from "../../src/domain/integrated";
+it("persists an integrated snapshot, gates history and keeps prior reports as of submission", async () => {
+  const c = await client(),
+    other = await client(),
+    root = "/api/v1/assessments";
+  const start = async () =>
+    (await c.request(root, "POST", { schemaVersion: 5 })).json();
+  const first = await start();
+  expect((await start()).id).toBe(first.id);
+  expect(
+    (await (await c.request("/api/v1/me")).json()).integratedDraft.id,
+  ).toBe(first.id);
+  async function submit(id: string, second = false) {
+    const path = root + "/" + id;
+    let expectedVersion = 0;
+    const put = (data: unknown) =>
+      c.request(path + "/steps/integrated", "PUT", { expectedVersion, data });
+    expect((await put({ length: "12" })).status).toBe(422);
+    expect((await put({ ready: "stop" })).status).toBe(422);
+    expect((await put({ length: "5", daily: 123 })).status).toBe(422);
+    const answers = {
+      ...demoPortrait,
+      ...(second
+        ? { area: "lower", length: "5", tension: [null, 0, 2, 1] }
+        : {}),
+    };
+    for (const { field } of integratedQuestions) {
+      const data = { [field]: answers[field] };
+      const response = await put(data);
+      expect(response.status, field).toBe(200);
+      if (!expectedVersion) {
+        expect((await put(data)).status).toBe(200);
+        expect((await put({ length: "10" })).status).toBe(409);
+      }
+      expectedVersion = (await response.json()).version;
+    }
+    if (second) {
+      const changed = await (await put({ area: "hands" })).json();
+      expect(changed.answers).not.toHaveProperty("tension");
+      expect(changed.answers).not.toHaveProperty("impact");
+      expectedVersion = changed.version;
+      expect(
+        (await c.request(path + "/submit", "POST", { expectedVersion })).status,
+      ).toBe(422);
+      for (const key of ["tension", "impact"] as const)
+        expectedVersion = (await (await put({ [key]: answers[key] })).json())
+          .version;
+    }
+    expect(
+      (await c.request(path + "/submit", "POST", { expectedVersion })).ok,
+    ).toBe(true);
+    return path;
+  }
+  const one = await submit(first.id);
+  const result = async (path: string) =>
+    (await c.request(path + "/result")).json();
+  const preview = await result(one);
+  expect(preview).not.toHaveProperty("details");
+  expect(preview.summary.insights.aerobic).toBe(100);
+  expect((await other.request(one + "/result")).status).toBe(404);
+  expect(
+    (await (await other.request("/api/v1/measurements")).json()).body,
+  ).toBeNull();
+  expect((await (await c.request("/api/v1/measurements")).json()).body).toEqual(
+    demoPortrait.body,
+  );
+  expect((await c.request("/pay", "POST", payBody(first.id))).ok).toBe(true);
+  const two = await submit((await start()).id, true);
+  const full = await result(two);
+  expect(
+    full.details.history.map((x: { tension: number }) => x.tension),
+  ).toEqual([null, 2]);
+  expect((await result(one)).details.history).toHaveLength(1);
+  expect(
+    (
+      await c.request(two + "/practice/1", "PUT", {
+        completed: true,
+        expectedVersion: 0,
+        routine: "quick",
+      })
+    ).status,
+  ).toBe(422);
+  expect(
+    (
+      await c.request(one + "/practice/1", "PUT", {
+        completed: true,
+        expectedVersion: 0,
+        routine: "quick",
+      })
+    ).ok,
+  ).toBe(true);
+});
