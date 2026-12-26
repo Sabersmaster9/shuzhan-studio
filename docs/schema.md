@@ -1,6 +1,6 @@
 # 数据库关系与建模说明
 
-下图为 v6 的关系。此前交付的 [v3 图](assets/schema.svg) 仅作历史对照。
+下图为 v7 的关系。此前交付的 [v3 图](assets/schema.svg) 仅作历史对照。
 
 ```mermaid
 erDiagram
@@ -30,6 +30,7 @@ erDiagram
     int schemaVersion
     jsonb profile
     jsonb desk
+    jsonb course
     enum goal
     enum sex
     int age
@@ -54,6 +55,7 @@ erDiagram
     uuid assessmentId PK,FK
     smallint day PK
     varchar routine
+    varchar effort
     timestamptz completedAt
     int version
   }
@@ -99,3 +101,9 @@ erDiagram
 练习安排随报告冻结，打卡记录用 assessmentId 和 day 作复合主键，外键指向结果表唯一的 assessmentId。仅为实际练习日插入记录，写操作只允许更新已有记录。day 受 1–7 范围检查，version 非负，completedAt 为空表示未完成。删除测评时由外键级联。RLS 与初始迁移保持一致。
 
 [历史索引](../prisma/migrations/202612250002_history/migration.sql) 先按 userId 和 status 限定集合，再按 submittedAt 和 id 排序。同毫秒提交使用 UUID 稳定排序。分页只取 6 行，用最后一行判断是否有下一页，不读取报告 JSON。
+
+## v7 课程
+
+[课程迁移](../prisma/migrations/202612260003_courses/migration.sql) 新增 assessments.course 与 practice_checks.effort。身体、旧短练和新课表各有独立的草稿部分唯一索引。课程 JSONB 的键、枚举、分钟边界、排除项及去重均受数据库检查，提交时还要满足 11 项齐全与最长坐时不超过全天总量。显式 JSON null 表示未知。反馈只能附在有完成时间和练习版本的记录上。
+
+部署顺序为数据库先行，应用随后。已有新课程数据时继续保留新版读取逻辑和新增列，旧版应用无法正确解释第三个草稿槽及新版快照。

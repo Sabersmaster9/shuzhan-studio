@@ -75,7 +75,7 @@ async function route(request: NextRequest, context: Context) {
         const { schemaVersion } = z
           .object({
             schemaVersion: z
-              .union([z.literal(1), z.literal(2), z.literal(3)])
+              .union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
               .optional(),
           })
           .strict()

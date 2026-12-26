@@ -7,13 +7,11 @@ export default function Page() {
     <Shell>
       <article className="about-wrap">
         <StepIllustration scene="office" />
-        <Eyebrow>MADE WITH CARE</Eyebrow>
-        <h1>
-          清楚了解，
-          <br />
-          安心<span className="text-accent">开始。</span>
-        </h1>
-        <p className="lead">忙碌的工作日里，怎么给身体留一点活动时间？</p>
+        <Eyebrow>关于舒展</Eyebrow>
+        <h1>课表是怎么排的？</h1>
+        <p className="lead">
+          每节 10、12 或 15 分钟。先热身，再练你想活动的部位，最后放松。
+        </p>
         <section>
           <h2>为什么先从工作间隙开始？</h2>
           <p>
@@ -21,11 +19,19 @@ export default function Page() {
             <a href="https://www.who.int/publications/i/item/9789240015128">
               世界卫生组织指南
             </a>
-            建议减少久坐，用身体活动替代一部分静坐时间，轻强度活动也有益。能离座时可以走几步，暂时不方便时可以试试坐姿活动。两者分开记录。
+            建议减少久坐，用身体活动替代一部分静坐时间，轻强度活动也有益。能离座时可以走几步，暂时不方便时可以试试坐姿活动。
           </p>
           <p>
-            工位测评只问想活动的部位、连续坐姿时长、环境、可用时间和开始时机。首日免费，完整方案覆盖
-            5 个工作日。动作参考{" "}
+            用 11
+            个问题了解你的工作环境、活动习惯和时间。排课时会跳过你不想做的动作。坐姿和站姿动作参考{" "}
+            <a href="https://www.nhs.uk/live-well/exercise/strength-exercises/">
+              NHS 力量练习
+            </a>
+            、
+            <a href="https://www.nhs.uk/live-well/exercise/flexibility-exercises/">
+              柔韧练习
+            </a>
+            及{" "}
             <a href="https://www.nhs.uk/live-well/exercise/sitting-exercises/">
               NHS 坐姿练习
             </a>
@@ -35,7 +41,7 @@ export default function Page() {
             <a href="https://www.cochrane.org/evidence/CD012886_work-break-interventions-preventing-musculoskeletal-symptoms-and-disorders-healthy-workers">
               Cochrane 综述
             </a>
-            对哪种休息安排有助于预防肌肉骨骼不适的结论仍不确定。我们不判断疼痛病因，也不承诺缓解。请选择稳固无轮椅子，在舒适范围内活动。如有疼痛或头晕立即停止，症状持续请就医。
+            对哪种休息安排有助于预防肌肉骨骼不适的结论仍不确定。请选择稳固无轮椅子，在舒适范围内活动。如有疼痛或头晕立即停止，症状持续请就医。
           </p>
         </section>
         <section>
@@ -48,13 +54,13 @@ export default function Page() {
         <section>
           <h2>数据如何保存？</h2>
           <p>
-            每次点击“保存并继续”，当前答案会写入服务端数据库。我们用浏览器中的
+            点击下一步，当前答案会保存。跟练进度留在当前标签页，关闭标签页后会清除。我们用浏览器中的
             HttpOnly 会话 Cookie 识别你的测评，会话有效期为创建后的 30
             天。在同一浏览器中返回可以继续；清除
             Cookie、使用无痕窗口或换设备无法自动恢复。
           </p>
           <p>
-            计时在当前页面运行，不调用摄像头。确认打卡会记录完成时间和练习版本。日历文件由浏览器生成，导入后由你的日历服务管理。我们不要求姓名或邮箱，不使用广告追踪工具。匿名不代表数据没有隐私风险，请优先使用虚构资料体验演示。数据保存在项目使用的
+            计时在当前页面运行，不调用摄像头。打卡时会保存时间、课程版本和你自愿选择的感受。日历文件由浏览器生成，导入后由你的日历服务管理。我们不要求姓名或邮箱，不使用广告追踪工具。匿名不代表数据没有隐私风险，体验时可以填写虚构资料。数据保存在项目使用的
             PostgreSQL 服务中，由后端验证归属后读取。
           </p>
         </section>

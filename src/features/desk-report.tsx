@@ -7,7 +7,6 @@ import {
   type DeskResult,
   type DeskCheck,
   type Routine,
-  type Break,
   moves,
   routineSteps,
 } from "@/domain/desk";
@@ -61,7 +60,11 @@ export function DeskExample({
     </Shell>
   );
 }
-function Calendar({ days }: { days: Break[] }) {
+export function Calendar({
+  days,
+}: {
+  days: { day: number; steps: unknown[]; minutes?: number }[];
+}) {
   const [first, choose] = useState(() => {
     const now = new Date();
     now.setDate(now.getDate() + 1);
@@ -88,12 +91,9 @@ function Calendar({ days }: { days: Break[] }) {
   return (
     <details className="calendar-box">
       <summary>
-        <CalendarPlus size={19} /> 把 5 次小休息加入日历
+        <CalendarPlus size={19} /> 添加到日历
       </summary>
-      <p>
-        从所选日期起跳过周六、周日，按导入设备的当地时间安排常规版。标题只写「舒展一下」和天数。请导入下载的
-        .ics 文件，提醒取决于日历设置。
-      </p>
+      <p>导入 .ics 文件后，日历会按当地时间安排 5 次练习，跳过周六和周日。</p>
       <div>
         <label>
           开始日期

@@ -7,7 +7,7 @@ import { api } from "./api";
 import { useSessionResource } from "./session-context";
 import { Button, ErrorNotice } from "./ui";
 
-export function DemoIdentitySwitch() {
+export function DemoIdentitySwitch({ course = false }: { course?: boolean }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -28,8 +28,12 @@ export function DemoIdentitySwitch() {
       session.invalidate();
       const draft = await api<AssessmentDTO>("/api/v1/assessments", {
         method: "POST",
-        data: { schemaVersion: 2 },
+        data: { schemaVersion: course ? 4 : 2 },
       });
+      if (course) {
+        router.push("/desk/" + draft.id);
+        return;
+      }
       session.remember(identity.sessionId, draft);
       router.push(
         `/quiz/${draft.nextStep === "review" ? "goal" : draft.nextStep}`,
@@ -44,7 +48,7 @@ export function DemoIdentitySwitch() {
       {confirming ? (
         <div>
           <p>
-            将切换当前浏览器的匿名身份，从免费摘要重新体验。原记录不会删除，但此浏览器将不再持有原身份的访问凭据。
+            切换后从免费版重新开始。原记录会保留，但在这个浏览器里无法再打开。
           </p>
           <div className="demo-actions">
             <Button

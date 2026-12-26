@@ -2,13 +2,13 @@
 
 [![Quality checks](https://github.com/Sabersmaster9/shuzhan-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Sabersmaster9/shuzhan-studio/actions/workflows/ci.yml)
 
-**面试增强版 v6 · 为久坐上班族设计的工位轻运动**
+**v7 · 工作日轻运动**
 
-[开始体验](https://shuzhan-studio.onrender.com/) · [完整工位示例](https://shuzhan-studio.onrender.com/desk/sample) · [市场调研、研究边界和演示路线](docs/workday-research.md) · [协议](docs/api.md) · [数据约束](docs/schema.md)
+[在线体验](https://shuzhan-studio.onrender.com/) · [五日课表](https://shuzhan-studio.onrender.com/desk/sample) · [设计依据与技术面演示](docs/studio-v7.md) · [协议](docs/api.md) · [数据约束](docs/schema.md)
 
-散会、交稿、喝水后，留出 1 到 3 分钟。首页可以直接跟练。五个问题确定部位偏好、连续坐姿、可否离座、空档和开始时机。无需体重。首日动作、分段计时和工位自查免费。完整方案提供 5 个工作日的安排、适用的备选版本、打卡回顾和日历。30 天模拟权益内可以重测，没有真实扣款。
+首页可以直接试练三节课。定制流程通过 11 题了解工作环境、累计与连续坐时、走动习惯、现实阻碍和动作偏好。课程为 10、12 或 15 分钟，含热身、重点练习、放松和组间休息。首节免费，30 天演示权益提供五日课表、适用的替代版本、练习反馈和日历。模拟支付实付为零。
 
-[规则测试](tests/unit/desk.test.ts) 遍历 216 种组合。浏览器可切换座位版或忙碌版，打卡记录实际选用的版本。日历在浏览器生成，切到后台自动暂停计时，无摄像头或传感器监测。[聚合查询](scripts/workday-summary.sql) 只能反映演示环境中的业务记录。
+[排课逻辑](src/domain/course.ts) · [规则测试](tests/unit/course.test.ts) · [实库验证](tests/integration/api.test.ts) · [桌面和手机端测试](tests/e2e/work.spec.ts)。旧版 [短练测评 v6](docs/workday-research.md) 的草稿和已提交报告保留原内容。
 
 ### 独立的身体测评
 

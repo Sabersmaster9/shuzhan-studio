@@ -33,11 +33,14 @@ export function Shell({
           </span>
         </Link>
         <nav>
+          <Link className="quiet-link studio-trial-link" href="/#try">
+            免费课程
+          </Link>
           <Link href="/desk/sample" className="quiet-link">
-            报告示例
+            课表示例
           </Link>
           <Link href="/about" className="quiet-link">
-            关于测评 <ArrowRight size={14} />
+            关于舒展 <ArrowRight size={14} />
           </Link>
         </nav>
       </header>

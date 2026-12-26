@@ -47,6 +47,7 @@ export async function api<T>(
   return value as T;
 }
 export type Me = {
+  courseDraft?: import("@/domain/course").CourseDraft;
   deskDraft?: import("@/domain/desk").DeskDraft;
   sessionId: string;
   draft: import("@/domain/assessment").AssessmentDTO | null;

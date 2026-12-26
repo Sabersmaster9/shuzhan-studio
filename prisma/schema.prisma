@@ -74,6 +74,7 @@ model Assessment {
   schemaVersion  Int               @default(1)
   profile        Json              @default("{}")
   desk           Json              @default("{}")
+  course         Json              @default("{}")
   goal           Goal?
   sex            Sex?
   age            Int?
@@ -141,6 +142,7 @@ model PaymentEvent {
 model PracticeCheck {
   assessmentId String           @db.Uuid
   day          Int              @db.SmallInt
+  effort       String?          @db.VarChar(12)
   routine      String?          @db.VarChar(12)
   completedAt  DateTime?        @db.Timestamptz(3)
   version      Int              @default(0)

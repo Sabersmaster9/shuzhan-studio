@@ -1054,3 +1054,68 @@ describe("workday assessment", () => {
     expect((await mark("regular", 2)).status).toBe(403);
   });
 });
+
+import { sampleAnswers, questions } from "../../src/domain/course";
+it("keeps course drafts independent and persists the paid feedback and its reversal", async () => {
+  const c = await client(),
+    root = "/api/v1/assessments";
+  for (const schemaVersion of [2, 3, 4])
+    expect((await c.request(root, "POST", { schemaVersion })).status).toBe(201);
+  const me = await (await c.request("/api/v1/me")).json();
+  expect(new Set([me.draft.id, me.deskDraft.id, me.courseDraft.id]).size).toBe(
+    3,
+  );
+  const path = root + "/" + me.courseDraft.id;
+  let expectedVersion = 0;
+  const put = (k: string, v: unknown) =>
+    c.request(path + "/steps/" + k, "PUT", {
+      expectedVersion,
+      data: { [k]: v },
+    });
+  expect((await put("longest", 1500)).status).toBe(422);
+  for (const { field } of questions) {
+    const res = await put(
+      field,
+      field === "longest" ? 600 : sampleAnswers[field],
+    );
+    expect(res.status).toBe(200);
+    expectedVersion = (await res.json()).version;
+  }
+  const submit = () => c.request(path + "/submit", "POST", { expectedVersion });
+  expect((await submit()).status).toBe(422);
+  expectedVersion = (await (await put("longest", 185)).json()).version;
+  expect((await submit()).status).toBe(200);
+  const get = async () => (await c.request(path + "/result")).json();
+  const preview = await get();
+  expect(preview.kind).toBe("course");
+  expect(preview.summary.longest).toBe("3 小时 5 分钟");
+  expect(preview.summary.first).not.toHaveProperty("quick");
+  expect(preview).not.toHaveProperty("details");
+  const feedback = {
+    completed: true,
+    expectedVersion: 0,
+    routine: "quiet",
+    effort: "hard",
+  };
+  const mark = (data: unknown) => c.request(path + "/practice/1", "PUT", data);
+  expect((await mark(feedback)).ok).toBe(false);
+  expect((await c.request("/pay", "POST", payBody(me.courseDraft.id))).ok).toBe(
+    true,
+  );
+  expect((await mark(feedback)).ok).toBe(true);
+  expect((await mark(feedback)).ok).toBe(true);
+  expect((await mark({ ...feedback, effort: "right" })).status).toBe(409);
+  const full = await get();
+  expect(full.details.days).toHaveLength(5);
+  expect(full.details.checkins[0]).toMatchObject({
+    effort: "hard",
+    routine: "quiet",
+    version: 1,
+  });
+  expect((await mark({ completed: false, expectedVersion: 1 })).ok).toBe(true);
+  expect((await get()).details.checkins[0]).toEqual({
+    completedAt: null,
+    day: 1,
+    version: 2,
+  });
+});

@@ -164,3 +164,11 @@ curl -sS -b cookies.txt "$BASE/api/v1/assessments/$ASSESSMENT/result" | jq .
 ## v4 报告历史
 
 `GET /api/v1/assessments` 每页最多 5 条，返回 `{items, next}`。仅查询当前用户已提交的测评，按 submittedAt 和 id 降序排列。每项仅包含 id、submittedAt、goal、weightKg、targetKg。下一页使用 `GET /api/v1/assessments?before=<next>`。next 为 null 表示到底。无效或重复的 before 参数返回 422，找不到属于本人的已提交游标返回 404。打开某条记录仍须重新获取 result。
+
+## v7 工作日课程
+
+创建测评传 `{"schemaVersion":4}`，读取 `GET /api/v1/me` 的可选 `courseDraft` 恢复进度。独立于身体测评 draft 与旧短练 deskDraft。逐步保存和提交仍使用原地址、expectedVersion 与单键 data。11 项枚举和值见 [course.ts](../src/domain/course.ts)。
+
+daily 和 longest 是 0 到 1440 的整数分钟，允许显式 null 表示没留意。两项均已知时提交要求 longest ≤ daily。omit 用去重数组，空数组表示均可。length 使用字符串 10、12 或 15。提交保存 studio-workday-v2 快照。结果 kind 为 course，免费响应仅含第一节基础版本、摘要、课程标题和权益。
+
+`PUT /api/v1/assessments/{id}/practice/{day}` 的 day 范围为 1 至 5。请求示例为 `{"expectedVersion":0,"completed":true,"routine":"quiet","effort":"hard"}`。routine 可选 regular、quiet、quick，分别为原课表、全坐姿和 10 分钟版。没有对应版本会返回 422。effort 可省略或选 light、right、hard。版本与内容不符返回 409，相同写入可安全重试。撤销时传新版本与 completed 为 false，同时清空 routine 和 effort。

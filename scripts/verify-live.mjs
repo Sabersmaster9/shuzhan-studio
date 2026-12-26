@@ -14,7 +14,7 @@ const { values } = parseArgs({
 });
 if (!values["base-url"] || !values["create-demo-records"]) {
   console.error(
-    "Usage: node scripts/verify-live.mjs --base-url https://your-deployment --create-demo-records [--out .local/live-check]\nCreates three synthetic identities, four completed assessments and three demo payment events. Requires demo payments; never resets or deletes a database.",
+    "Usage: node scripts/verify-live.mjs --base-url https://your-deployment --create-demo-records [--out .local/live-check]\nCreates three synthetic identities, five completed assessments and three demo payment events. Requires demo payments; never resets or deletes a database.",
   );
   process.exit(2);
 }
@@ -414,6 +414,44 @@ try {
   passed(
     "5 workday questions, first routine free, owner isolation and locked progress",
   );
+  let { data: course } = await request(
+    resetOwner,
+    deskRoot,
+    "POST",
+    { schemaVersion: 4 },
+    201,
+  );
+  const coursePath = deskRoot + "/" + course.id;
+  for (const [key, value] of Object.entries({
+    area: "back",
+    station: "laptop",
+    daily: 480,
+    longest: 197,
+    breaks: "rare",
+    barrier: "none",
+    place: "walk",
+    omit: ["neck", "turn"],
+    habit: "new",
+    pace: "easy",
+    length: "15",
+  })) {
+    ({ data: course } = await request(
+      resetOwner,
+      coursePath + "/steps/" + key,
+      "PUT",
+      { expectedVersion: course.version, data: { [key]: value } },
+    ));
+  }
+  await request(resetOwner, coursePath + "/submit", "POST", {
+    expectedVersion: course.version,
+  });
+  const freeCourse = (await request(resetOwner, coursePath + "/result")).data;
+  assert.equal(freeCourse.summary.share, 41);
+  assert.equal(freeCourse.summary.first.steps.length, 15);
+  assert.ok(!("details" in freeCourse || "quick" in freeCourse.summary.first));
+  passed(
+    "11 workday answers, 197 minute bout, 15 minute preview without variants",
+  );
   await request(resetOwner, "/pay", "POST", {
     eventId: randomUUID(),
     assessmentId: desk.id,
@@ -440,6 +478,34 @@ try {
     expectedVersion: 1,
   });
   passed("workday plan, five days, seated routine replay, conflict and undo");
+  const paidCourse = (await request(resetOwner, coursePath + "/result")).data;
+  assert.equal(paidCourse.details.algorithmVersion, "studio-workday-v2");
+  assert.equal(paidCourse.details.days.length, 5);
+  for (const d of paidCourse.details.days) {
+    assert.equal(d.quick.length, 10);
+    assert.equal(d.quiet.length, 15);
+    assert.ok(
+      ![...d.steps, ...d.quiet, ...d.quick].some((m) =>
+        ["neck", "turn", "rise"].includes(m),
+      ),
+    );
+  }
+  await request(resetOwner, coursePath + "/practice/1", "PUT", {
+    ...record,
+    effort: "hard",
+  });
+  assert.equal(
+    (await request(resetOwner, coursePath + "/result")).data.details.checkins[0]
+      .effort,
+    "hard",
+  );
+  await request(resetOwner, coursePath + "/practice/1", "PUT", {
+    completed: false,
+    expectedVersion: 1,
+  });
+  passed(
+    "active entitlement, five courses, exclusions, variants and optional effort",
+  );
   const crossOrigin = await raw("/api/v1/sessions", {
     method: "POST",
     body: {},

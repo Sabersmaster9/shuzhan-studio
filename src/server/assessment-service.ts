@@ -1,3 +1,14 @@
+import {
+  buildCourse,
+  publicCourse,
+  completeCourse,
+  courseSchema,
+  courseVersion,
+  effortSchema,
+  seatedOnly,
+  type CourseDraft,
+  type Course,
+} from "@/domain/course";
 import { Prisma, type Assessment } from "@prisma/client";
 import {
   deskSchema,
@@ -60,7 +71,19 @@ function deskDTO(a: Assessment): DeskDraft {
     answers: deskSchema.partial().parse(a.desk),
   };
 }
-export function assessmentDTO(a: Assessment): AssessmentDTO | DeskDraft {
+function courseDTO(a: Assessment): CourseDraft {
+  return {
+    id: a.id,
+    status: a.status,
+    version: a.version,
+    schemaVersion: 4,
+    answers: courseSchema.partial().parse(a.course),
+  };
+}
+export function assessmentDTO(
+  a: Assessment,
+): AssessmentDTO | DeskDraft | CourseDraft {
+  if (a.schemaVersion === 4) return courseDTO(a);
   if (a.schemaVersion === 3) return deskDTO(a);
   const answers = answersOf(a);
   return {
@@ -83,7 +106,7 @@ export async function ownedAssessment(userId: string, id: string) {
 }
 export async function startAssessment(
   userId: string,
-  schemaVersion: 1 | 2 | 3 = 1,
+  schemaVersion: 1 | 2 | 3 | 4 = 1,
 ) {
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
@@ -91,7 +114,7 @@ export async function startAssessment(
       where: {
         userId,
         status: "draft",
-        schemaVersion: schemaVersion === 3 ? 3 : { not: 3 },
+        schemaVersion: schemaVersion >= 3 ? schemaVersion : { in: [1, 2] },
       },
     });
     if (current) return assessmentDTO(current);
@@ -117,6 +140,43 @@ export async function saveStep(
   input: unknown,
 ) {
   uuid(id);
+  if (Object.hasOwn(courseSchema.shape, stepKey)) {
+    const field = stepKey as keyof typeof courseSchema.shape;
+    const { expectedVersion, data } = z
+      .object({
+        expectedVersion: versionSchema,
+        data: z.object({ [field]: courseSchema.shape[field] }).strict(),
+      })
+      .strict()
+      .parse(input);
+    return db.$transaction(async (tx) => {
+      const a = await lockAssessment(tx, userId, id);
+      if (a.schemaVersion !== 4 || a.status !== "draft")
+        throw new ApiError(
+          409,
+          "SCHEMA_MISMATCH",
+          "测评已经更新，请重新载入。",
+        );
+      const answers = courseSchema.partial().parse(a.course);
+      if (JSON.stringify(answers[field]) === JSON.stringify(data[field]))
+        return courseDTO(a);
+      if (a.version !== expectedVersion)
+        throw new ApiError(
+          409,
+          "VERSION_CONFLICT",
+          "另一页已保存答案，请重新载入。",
+        );
+      return courseDTO(
+        await tx.assessment.update({
+          where: { id },
+          data: {
+            course: courseSchema.partial().parse({ ...answers, ...data }),
+            version: { increment: 1 },
+          },
+        }),
+      );
+    });
+  }
   if (Object.hasOwn(deskSchema.shape, stepKey)) {
     const field = stepKey as keyof typeof deskSchema.shape;
     const { expectedVersion, data } = z
@@ -163,7 +223,7 @@ export async function saveStep(
         "ALREADY_SUBMITTED",
         "这份报告已生成，请重新开始一份测评。",
       );
-    if (a.schemaVersion === 3)
+    if (a.schemaVersion >= 3)
       throw new ApiError(409, "SCHEMA_MISMATCH", "工位测评不需要身体数据。");
     if (step?.optional && a.schemaVersion !== 2)
       throw new ApiError(409, "SCHEMA_MISMATCH", "此草稿沿用八题版本。");
@@ -210,16 +270,15 @@ export async function submitAssessment(
         "VERSION_CONFLICT",
         "答案已更新，请检查最新答案后重新提交。",
       );
-    if (a.schemaVersion === 3) {
-      const answers = deskSchema.parse(a.desk);
-      const plan = buildDesk(answers);
+    if (a.schemaVersion === 3 || a.schemaVersion === 4) {
+      const { answers, plan } = workSnapshot(a);
       const now = new Date();
       await tx.assessmentResult.create({
         data: {
           assessmentId: id,
           inputVersion: a.version,
           inputSnapshot: answers,
-          algorithmVersion: deskVersion,
+          algorithmVersion: plan.version,
           report: plan,
           computedAt: now,
           checkins: { create: plan.days.map(({ day }) => ({ day })) },
@@ -273,6 +332,17 @@ export async function getResult(userId: string, id: string) {
   ]);
   if (!result)
     throw new ApiError(409, "NOT_SUBMITTED", "请先完成测评并生成报告。");
+  if (result.algorithmVersion === courseVersion)
+    return publicCourse(
+      id,
+      result.report as unknown as Course,
+      {
+        active: hasAccess(sub, new Date()),
+        expiresAt: sub?.currentPeriodEnd.toISOString() ?? null,
+      },
+      result.computedAt.toISOString(),
+      result.checkins.map(checkDTO),
+    );
   if (result.algorithmVersion === deskVersion)
     return deskResult(
       id,
@@ -301,12 +371,15 @@ export async function getResult(userId: string, id: string) {
   );
 }
 export async function me(userId: string, sessionId: string) {
-  const [draft, desk, last, sub] = await Promise.all([
+  const [draft, desk, course, last, sub] = await Promise.all([
     db.assessment.findFirst({
-      where: { userId, status: "draft", schemaVersion: { not: 3 } },
+      where: { userId, status: "draft", schemaVersion: { in: [1, 2] } },
     }),
     db.assessment.findFirst({
       where: { userId, status: "draft", schemaVersion: 3 },
+    }),
+    db.assessment.findFirst({
+      where: { userId, status: "draft", schemaVersion: 4 },
     }),
     db.assessment.findFirst({
       where: { userId, status: "submitted" },
@@ -317,6 +390,7 @@ export async function me(userId: string, sessionId: string) {
   ]);
   return {
     sessionId,
+    ...(course ? { courseDraft: courseDTO(course) } : {}),
     ...(desk ? { deskDraft: deskDTO(desk) } : {}),
     draft: draft ? assessmentDTO(draft) : null,
     latestReportId: last?.id ?? null,
@@ -332,7 +406,9 @@ function checkDTO({
   version,
   completedAt,
   routine,
+  effort,
 }: {
+  effort?: string | null;
   routine?: string | null;
   day: number;
   version: number;
@@ -341,6 +417,7 @@ function checkDTO({
   return {
     day,
     version,
+    ...(effort ? { effort: effortSchema.parse(effort) } : {}),
     ...(routine ? { routine: routineSchema.parse(routine) } : {}),
     completedAt: completedAt?.toISOString() ?? null,
   };
@@ -361,10 +438,20 @@ export async function setPracticeCheck(
   );
   return db.$transaction(async (tx) => {
     const a = await lockAssessment(tx, userId, id);
-    const desk = a.schemaVersion === 3;
-    const check = desk
-      ? checkSchema.extend({ routine: routineSchema.optional() }).parse(input)
-      : checkSchema.parse(input);
+    const desk = a.schemaVersion >= 3;
+    const check =
+      a.schemaVersion === 4
+        ? checkSchema
+            .extend({
+              routine: routineSchema.optional(),
+              effort: effortSchema.optional(),
+            })
+            .parse(input)
+        : desk
+          ? checkSchema
+              .extend({ routine: routineSchema.optional() })
+              .parse(input)
+          : checkSchema.parse(input);
     const { completed, expectedVersion } = check;
     const routine =
       desk && completed
@@ -372,7 +459,19 @@ export async function setPracticeCheck(
             "routine" in check ? (check.routine ?? "regular") : "regular",
           )
         : null;
-    if (desk && routine) {
+    const effort =
+      completed && "effort" in check
+        ? (effortSchema.nullish().parse(check.effort) ?? null)
+        : null;
+    if (a.schemaVersion === 4 && routine) {
+      const answers = completeCourse.parse(a.course);
+      if (
+        (routine === "quiet" && seatedOnly(answers)) ||
+        (routine === "quick" && answers.length === "10")
+      )
+        throw new ApiError(422, "INVALID_ROUTINE", "这节课没有这个选项。");
+    }
+    if (a.schemaVersion === 3 && routine) {
       const context = deskSchema.parse(a.desk);
       if (
         (routine === "quiet" && context.space === "chair") ||
@@ -393,7 +492,8 @@ export async function setPracticeCheck(
     // The lock covers read, comparison and update. A retry never toggles a completed session off.
     if (
       Boolean(current.completedAt) === completed &&
-      current.routine === routine
+      current.routine === routine &&
+      current.effort === effort
     )
       return checkDTO(current);
     if (current.version !== expectedVersion)
@@ -408,6 +508,7 @@ export async function setPracticeCheck(
         data: {
           completedAt: completed ? now : null,
           routine,
+          effort,
           version: { increment: 1 },
         },
       }),
@@ -449,11 +550,12 @@ export async function reportHistory(userId: string, before?: string) {
   });
   return {
     items: rows.slice(0, pageSize).map((row) =>
-      row.schemaVersion === 3
+      row.schemaVersion >= 3
         ? {
             id: row.id,
             submittedAt: row.submittedAt!.toISOString(),
-            kind: "desk" as const,
+            kind:
+              row.schemaVersion === 4 ? ("course" as const) : ("desk" as const),
           }
         : {
             id: row.id,
@@ -465,4 +567,13 @@ export async function reportHistory(userId: string, before?: string) {
     ),
     next: rows.length > pageSize ? rows[pageSize - 1].id : null,
   };
+}
+
+function workSnapshot(a: Assessment) {
+  if (a.schemaVersion === 4) {
+    const answers = completeCourse.parse(a.course);
+    return { answers, plan: buildCourse(answers) };
+  }
+  const answers = deskSchema.parse(a.desk);
+  return { answers, plan: buildDesk(answers) };
 }

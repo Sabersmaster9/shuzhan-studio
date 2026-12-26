@@ -1,4 +1,6 @@
 "use client";
+import { CourseCheckout, CourseReport } from "./course-report";
+import type { CourseDTO } from "@/domain/course";
 import { DeskReport } from "./desk-report";
 import type { DeskResult } from "@/domain/desk";
 import Link from "next/link";
@@ -51,9 +53,9 @@ const formatDate = (date: string) =>
     timeZone: "UTC",
   }).format(new Date(date));
 export function Results({ id }: { id: string }) {
-  const { data, error, retry } = useResource<ReportDTO | DeskResult>(
-    `/api/v1/assessments/${encodeURIComponent(id)}/result`,
-  );
+  const { data, error, retry } = useResource<
+    ReportDTO | DeskResult | CourseDTO
+  >(`/api/v1/assessments/${encodeURIComponent(id)}/result`);
 
   return (
     <Shell>
@@ -67,7 +69,11 @@ export function Results({ id }: { id: string }) {
       ) : !data ? (
         <Loading label="正在打开你的健康报告…" />
       ) : "kind" in data ? (
-        <DeskReport key={data.assessmentId} data={data} reload={retry} />
+        data.kind === "course" ? (
+          <CourseReport key={data.assessmentId} data={data} reload={retry} />
+        ) : (
+          <DeskReport key={data.assessmentId} data={data} reload={retry} />
+        )
       ) : (
         <ReportView key={data.assessmentId} data={data} reload={retry} />
       )}
@@ -483,10 +489,11 @@ function Metric({
 }
 export function Checkout({ assessmentId }: { assessmentId: string }) {
   const { invalidate } = useSessionResource();
-  const report = useResource<ReportDTO | DeskResult>(
+  const report = useResource<ReportDTO | DeskResult | CourseDTO>(
     `/api/v1/assessments/${encodeURIComponent(assessmentId)}/result`,
   );
-  const desk = report.data && "kind" in report.data ? report.data : null;
+  const work = report.data && "kind" in report.data ? report.data : null;
+  const desk = work?.kind === "desk" ? work : null;
   const first =
     report.data && !("kind" in report.data)
       ? report.data.summary.firstPractice
@@ -516,6 +523,8 @@ export function Checkout({ assessmentId }: { assessmentId: string }) {
       setBusy(false);
     }
   }
+  if (work?.kind === "course")
+    return <CourseCheckout course={work} pay={pay} error={error} busy={busy} />;
   return (
     <Shell compact>
       <div className="checkout-wrap">

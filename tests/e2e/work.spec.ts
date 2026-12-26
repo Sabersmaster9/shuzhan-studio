@@ -1,30 +1,38 @@
 import { test, expect } from "@playwright/test";
-test("start without a session, pause and finish one minute without writing", async ({
+test("start without a session, pause and finish twelve minutes without writing", async ({
   page,
 }) => {
   await page.clock.install();
   await page.goto("/");
-  await page.getByRole("button", { name: "免费跟练 1 分钟" }).click();
+  await page.getByRole("button", { name: "跟练肩颈松一松" }).click();
   const player = page.getByRole("dialog");
   await player.getByRole("button", { name: "开始计时" }).click();
-  await page.clock.fastForward(30500);
-  await expect(player).toContainText("第 2 / 2 段");
+  await page.clock.fastForward(46500);
+  await expect(player).toContainText("歇一会儿");
   await player.getByRole("button", { name: "暂停" }).click();
   await page.clock.fastForward(65000);
-  await expect(player).toContainText("第 2 / 2 段");
-  await player.getByRole("button", { name: "继续计时" }).click();
-  await page.clock.fastForward(31000);
-  await expect(player).toContainText("这一轮结束了");
-  await player.getByRole("button", { name: "结束本次练习" }).click();
+  await expect(player).toContainText("歇一会儿");
+  await player.getByRole("button", { name: "关闭跟练" }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "跟练肩颈松一松" }).click();
+  await expect(player).toContainText("歇一会儿");
+  await player.getByRole("button", { name: "继续" }).click();
+  await page.clock.fastForward(675000);
+  await expect(player).toContainText("今天就练到这儿");
+  await player.getByRole("button", { name: "结束练习" }).click();
   expect((await page.request.get("/api/v1/me")).status()).toBe(401);
 });
 test("workday funnel resumes, edits, unlocks and tracks a seated alternative", async ({
   page,
 }) => {
+  await page.request.post("/api/v1/sessions", { data: {} });
+  await page.request.post("/api/v1/assessments", {
+    data: { schemaVersion: 3 },
+  });
   await page.goto("/");
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
-  await button("定制我的工位计划").click();
+  await page.getByRole("link", { name: "继续旧版短练测评" }).click();
   for (const label of [
     /肩背发紧/,
     /超过 60 分钟/,
@@ -39,7 +47,7 @@ test("workday funnel resumes, edits, unlocks and tracks a seated alternative", a
         page.getByRole("heading", { name: /方便离开/ }),
       ).toBeVisible();
       await page.goto("/");
-      await button("继续工位测评").click();
+      await page.getByRole("link", { name: "继续旧版短练测评" }).click();
     }
   }
   await page.getByRole("button", { name: /空档/ }).click();
@@ -79,4 +87,69 @@ test("workday funnel resumes, edits, unlocks and tracks a seated alternative", a
   ).toBe(true);
   await page.getByRole("link", { name: "全部历史报告" }).click();
   await expect(page.locator(".history-list")).toContainText("工位轻运动");
+});
+
+test("personalized course, custom bout, review, unlock and feedback", async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const next = () => button("下一步").click();
+  const radio = async (name: RegExp) => {
+    await page.getByRole("radio", { name }).check();
+    await next();
+  };
+  await page.goto("/");
+  await button("定制我的课程").click();
+  await radio(/肩膀和脖子/);
+  await radio(/笔记本/);
+  await button("8 小时").click();
+  await next();
+  await page.getByLabel("小时", { exact: true }).fill("9");
+  await expect(button("下一步")).toBeDisabled();
+
+  await page.getByLabel("小时", { exact: true }).fill("3");
+  await page.getByLabel("分钟", { exact: true }).fill("17");
+  await next();
+  await expect(page.getByRole("heading", { name: /多久能起来/ })).toBeVisible();
+  await page.goto("/");
+  await button("继续工位测评").click();
+  await radio(/超过一小时/);
+  await radio(/没什么阻碍/);
+  await radio(/一段路/);
+  await page.getByRole("checkbox", { name: "转头" }).check();
+  await next();
+  await radio(/每周 1/);
+  await radio(/慢慢来/);
+  await page.getByRole("radio", { name: "12 分钟" }).check();
+  await button("核对资料").click();
+  await page.getByRole("button", { name: /单次时长/ }).click();
+  await page.getByRole("radio", { name: "15 分钟" }).check();
+  await button("保存修改").click();
+  await button("查看我的第一节课").click();
+  await expect(page.locator(".desk-notes")).toContainText("41%");
+  await expect(page.locator(".figures")).toContainText("3 小时 17 分钟");
+  await expect(page.locator(".segments")).not.toContainText("轻轻转头");
+  await page.getByRole("link", { name: "解锁五日课表" }).click();
+  await expect(page.locator(".course-buy")).toContainText("每天 15 分钟");
+  await button("模拟支付并解锁").click();
+  await button("全坐姿").click();
+  await expect(page.locator(".segments")).not.toContainText("扶椅提踵");
+  await button("有点累").click();
+  await button("标记已完成").click();
+  await expect(page.locator(".course-feedback")).toContainText(
+    "全坐姿 · 有点累",
+  );
+  await page.reload();
+  await expect(page.locator(".coach")).toContainText("有点累");
+  await page.locator(".days-strip button").first().click();
+  await button("撤销记录").click();
+  await expect(page.locator(".course-meter")).toContainText("已完成 0 / 5 节");
+  await button("10 分钟版").click();
+  await expect(page.locator(".featured-class")).toContainText("10 分钟");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 });

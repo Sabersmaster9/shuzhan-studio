@@ -1,4 +1,3 @@
-import type { Break } from "./desk";
 export function workdays(first: string) {
   if (!/^\d{4}-\d\d-\d\d$/.test(first)) return [];
   const d = new Date(first + "T00:00:00Z");
@@ -18,7 +17,7 @@ export function workdays(first: string) {
 }
 // Floating local times, no identity, health data or personalized URL in calendar records.
 export function calendar(
-  days: Break[],
+  days: { day: number; steps: unknown[]; minutes?: number }[],
   first: string,
   time: string,
   now: Date,
@@ -43,7 +42,7 @@ export function calendar(
         "UID:workbreak-" + start + "@shuzhan-studio.onrender.com",
         "DTSTAMP:" + stamp,
         "DTSTART:" + start,
-        "DURATION:PT" + day.steps.length / 2 + "M",
+        "DURATION:PT" + (day.minutes ?? day.steps.length / 2) + "M",
         "SUMMARY:舒展一下 · 第 " + day.day + " 天",
         "CLASS:PRIVATE",
         "TRANSP:TRANSPARENT",

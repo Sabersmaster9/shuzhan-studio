@@ -1,4 +1,6 @@
 "use client";
+import { CourseQuiz } from "./course-quiz";
+import type { CourseDraft } from "@/domain/course";
 import { useState, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -17,7 +19,7 @@ import {
 } from "./ui";
 
 export function DeskQuiz({ id }: { id: string }) {
-  const { data, error, retry } = useResource<DeskDraft>(
+  const { data, error, retry } = useResource<DeskDraft | CourseDraft>(
     "/api/v1/assessments/" + encodeURIComponent(id),
   );
   return (
@@ -27,12 +29,14 @@ export function DeskQuiz({ id }: { id: string }) {
           <ErrorNotice error={error} retry={retry} />
         ) : !data ? (
           <Loading />
-        ) : data.schemaVersion !== 3 ? (
+        ) : data.schemaVersion !== 4 && data.schemaVersion !== 3 ? (
           <Link href="/">返回首页继续身体测评</Link>
         ) : data.status === "submitted" ? (
           <Link className="button" href={"/results/" + id}>
             已提交，查看我的计划
           </Link>
+        ) : data.schemaVersion === 4 ? (
+          <CourseQuiz initial={data} reload={retry} />
         ) : (
           <Questions initial={data} reload={retry} />
         )}
