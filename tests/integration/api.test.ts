@@ -910,3 +910,147 @@ describe("extended questionnaire persistence", () => {
     ).toBe(409);
   });
 });
+
+describe("workday assessment", () => {
+  const root = "/api/v1/assessments";
+  async function create(c: Client) {
+    return (await c.request(root, "POST", { schemaVersion: 3 })).json();
+  }
+  it("persists two draft slots, locks competing edits and rejects mixed data", async () => {
+    const c = await client(),
+      health = await draft(c),
+      [a, b] = await Promise.all([create(c), create(c)]);
+    expect(a.id).toBe(b.id);
+    expect(a.id).not.toBe(health.id);
+    const path = root + "/" + a.id;
+    expect(
+      (await c.request(path + "/submit", "POST", { expectedVersion: 0 }))
+        .status,
+    ).toBe(422);
+    expect(
+      (
+        await c.request(path + "/steps/age", "PUT", {
+          expectedVersion: 0,
+          data: { age: 25 },
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await c.request(root + "/" + health.id + "/steps/focus", "PUT", {
+          expectedVersion: 0,
+          data: { focus: "legs" },
+        })
+      ).status,
+    ).toBe(409);
+    const write = (focus: string) =>
+      c.request(path + "/steps/focus", "PUT", {
+        expectedVersion: 0,
+        data: { focus },
+      });
+    expect((await write("none")).status).toBe(422);
+    const edits = await Promise.all([write("upper"), write("legs")]);
+    expect(edits.map((r) => r.status).sort()).toEqual([200, 409]);
+    const me = await (await c.request("/api/v1/me")).json();
+    expect(me.draft.id).toBe(health.id);
+    expect(me.deskDraft.version).toBe(1);
+    expect((await write(me.deskDraft.answers.focus)).status).toBe(200);
+    for (const data of [
+      { desk: { cue: null } },
+      { desk: { focus: "bad" } },
+      { desk: { extra: "x" } },
+      { age: 25 },
+      { status: "submitted" as const, submittedAt: new Date() },
+    ]) {
+      await expect(
+        db.assessment.update({ where: { id: a.id }, data }),
+      ).rejects.toThrow();
+    }
+    expect(
+      await db.assessment.count({
+        where: { userId: c.userId, status: "draft" },
+      }),
+    ).toBe(2);
+  });
+  it("keeps the preview separate, persists the actual routine and supports mixed history", async () => {
+    const c = await client(),
+      other = await client(),
+      a = await create(c);
+    const path = root + "/" + a.id;
+    const answers = {
+      focus: "legs",
+      space: "roam",
+      bout: "hour",
+      window: "two",
+      cue: "task",
+    };
+    let version = 0;
+    for (const [key, value] of Object.entries(answers)) {
+      const r = await c.request(path + "/steps/" + key, "PUT", {
+        expectedVersion: version,
+        data: { [key]: value },
+      });
+      expect(r.status).toBe(200);
+      version = (await r.json()).version;
+    }
+    await Promise.all(
+      [1, 2].map(async () =>
+        expect(
+          (
+            await c.request(path + "/submit", "POST", {
+              expectedVersion: version,
+            })
+          ).status,
+        ).toBe(200),
+      ),
+    );
+    const result = async () => (await c.request(path + "/result")).json();
+    const preview = await result();
+    expect(preview.kind).toBe("desk");
+    expect(preview.summary.first.steps[0]).toBe("march");
+    expect(preview).not.toHaveProperty("details");
+    expect(preview.summary).not.toHaveProperty("bmi");
+    expect((await other.request(path + "/result")).status).toBe(404);
+    const mark = (routine: string, expectedVersion = 0) =>
+      c.request(path + "/practice/1", "PUT", {
+        completed: true,
+        routine,
+        expectedVersion,
+      });
+    expect((await mark("quiet")).status).toBe(403);
+    expect((await c.request("/pay", "POST", payBody(a.id))).ok).toBe(true);
+    expect((await mark("bad")).status).toBe(422);
+    const results = await Promise.all([mark("quiet"), mark("quiet")]);
+    expect(results.map((r) => r.status)).toEqual([200, 200]);
+    expect((await mark("quick")).status).toBe(409);
+    const full = await result();
+    expect(full.details.days).toHaveLength(5);
+    expect(full.details.checkins[0]).toMatchObject({
+      routine: "quiet",
+      version: 1,
+    });
+    expect(
+      (
+        await c.request(path + "/practice/1", "PUT", {
+          completed: false,
+          expectedVersion: 1,
+        })
+      ).ok,
+    ).toBe(true);
+    expect((await result()).details.checkins[0]).not.toHaveProperty("routine");
+    await submitted(c);
+    const history = await (await c.request(root)).json();
+    expect(history.items).toHaveLength(2);
+    expect(
+      Object.keys(
+        history.items.find((r: { id: string }) => r.id === a.id),
+      ).sort(),
+    ).toEqual(["id", "kind", "submittedAt"]);
+    await db.subscription.update({
+      where: { userId: c.userId },
+      data: { status: "inactive" },
+    });
+    expect(await result()).not.toHaveProperty("details");
+    expect((await mark("regular", 2)).status).toBe(403);
+  });
+});

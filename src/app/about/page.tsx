@@ -6,19 +6,43 @@ export default function Page() {
   return (
     <Shell>
       <article className="about-wrap">
-        <StepIllustration scene="about" />
+        <StepIllustration scene="office" />
         <Eyebrow>MADE WITH CARE</Eyebrow>
         <h1>
           清楚了解，
           <br />
           安心<span className="text-accent">开始。</span>
         </h1>
-        <p className="lead">关于测评、数据与演示模型，你应该知道的事。</p>
+        <p className="lead">忙碌的工作日里，怎么给身体留一点活动时间？</p>
         <section>
-          <h2>这是一份怎样的测评？</h2>
+          <h2>为什么先从工作间隙开始？</h2>
+          <p>
+            开会、写代码、处理消息，很容易一直坐着。
+            <a href="https://www.who.int/publications/i/item/9789240015128">
+              世界卫生组织指南
+            </a>
+            建议减少久坐，用身体活动替代一部分静坐时间，轻强度活动也有益。能离座时可以走几步，暂时不方便时可以试试坐姿活动。两者分开记录。
+          </p>
+          <p>
+            工位测评只问想活动的部位、连续坐姿时长、环境、可用时间和开始时机。首日免费，完整方案覆盖
+            5 个工作日。动作参考{" "}
+            <a href="https://www.nhs.uk/live-well/exercise/sitting-exercises/">
+              NHS 坐姿练习
+            </a>
+            。分段时间含休息，按工作空档设计。短练习不能替代有氧与力量活动。
+          </p>
+          <p>
+            <a href="https://www.cochrane.org/evidence/CD012886_work-break-interventions-preventing-musculoskeletal-symptoms-and-disorders-healthy-workers">
+              Cochrane 综述
+            </a>
+            对哪种休息安排有助于预防肌肉骨骼不适的结论仍不确定。我们不判断疼痛病因，也不承诺缓解。请选择稳固无轮椅子，在舒适范围内活动。如有疼痛或头晕立即停止，症状持续请就医。
+          </p>
+        </section>
+        <section>
+          <h2>还可以了解什么？</h2>
           <p>
             舒展 Studio
-            是全栈开发挑战演示项目，帮助成年人了解身体数据和轻运动习惯。它不是医疗服务，不提供专业运动处方。若你有疾病、处于孕哺期、存在饮食障碍风险或需要专业健康管理，请咨询合适的专业人士。
+            另设身体测评，帮助成年人了解身体数据和运动习惯。它不是医疗服务，不提供专业运动处方。若你有疾病、处于孕哺期、存在饮食障碍风险或需要专业健康管理，请咨询合适的专业人士。
           </p>
         </section>
         <section>
@@ -30,12 +54,12 @@ export default function Page() {
             Cookie、使用无痕窗口或换设备无法自动恢复。
           </p>
           <p>
-            我们不要求姓名或邮箱，不使用广告追踪工具。匿名不代表数据没有隐私风险，请优先使用虚构资料体验演示。数据保存在项目使用的
+            计时在当前页面运行，不调用摄像头。确认打卡会记录完成时间和练习版本。日历文件由浏览器生成，导入后由你的日历服务管理。我们不要求姓名或邮箱，不使用广告追踪工具。匿名不代表数据没有隐私风险，请优先使用虚构资料体验演示。数据保存在项目使用的
             PostgreSQL 服务中，由后端验证归属后读取。
           </p>
         </section>
         <section>
-          <h2>报告怎样计算？</h2>
+          <h2>身体测评怎样计算？</h2>
           <p>
             BMI 使用体重（kg）除以身高（m）的平方。基础代谢使用 Mifflin–St Jeor
             公式：10 × 体重 + 6.25 × 身高 − 5 × 年龄，再根据所选生理参数加 5

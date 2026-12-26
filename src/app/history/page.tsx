@@ -15,6 +15,7 @@ type HistoryPage = {
   items: {
     id: string;
     submittedAt: string;
+    kind?: "desk";
     goal: Answers["goal"];
     weightKg: number;
     targetKg: number;
@@ -54,8 +55,14 @@ export default function History() {
                     })}
                   </time>
                   <strong>
-                    {answerLabel("goal", item.goal)} · {item.weightKg} →{" "}
-                    {item.targetKg} kg
+                    {item.kind === "desk"
+                      ? "工位轻运动 · 5 个工作日"
+                      : answerLabel("goal", item.goal) +
+                        " · " +
+                        item.weightKg +
+                        " → " +
+                        item.targetKg +
+                        " kg"}
                   </strong>
                 </span>
                 <ArrowRight size={18} />

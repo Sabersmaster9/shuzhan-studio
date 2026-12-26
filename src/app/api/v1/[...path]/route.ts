@@ -74,7 +74,9 @@ async function route(request: NextRequest, context: Context) {
       if (path.length === 1 && method === "POST") {
         const { schemaVersion } = z
           .object({
-            schemaVersion: z.union([z.literal(1), z.literal(2)]).optional(),
+            schemaVersion: z
+              .union([z.literal(1), z.literal(2), z.literal(3)])
+              .optional(),
           })
           .strict()
           .parse(await body(request));

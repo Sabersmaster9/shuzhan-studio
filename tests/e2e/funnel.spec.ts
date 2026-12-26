@@ -11,7 +11,7 @@ test("complete funnel survives interruption and unlocks after a demo payment", a
     if (new URL(request.url()).pathname === "/api/v1/me") progressReads++;
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "找到我的舒展节奏" }).click();
+  await page.getByRole("button", { name: "开始身体测评" }).click();
   await page.getByRole("radio", { name: /轻盈一点/ }).click();
   await page.getByRole("button", { name: "保存并继续" }).click();
   await page.getByRole("radio", { name: /女性参数/ }).click();
@@ -163,7 +163,7 @@ for (const [goalLabel, feedback] of [
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "找到我的舒展节奏" }).click();
+    await page.getByRole("button", { name: "开始身体测评" }).click();
     await page.getByRole("radio", { name: new RegExp(goalLabel) }).click();
     await expect(page.getByRole("status")).toContainText(feedback);
     const art = page.locator(".step-illustration");
@@ -228,7 +228,7 @@ test("a slow initial read uses neutral loading copy and saves do not trigger ano
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "找到我的舒展节奏" }).click();
+  await page.getByRole("button", { name: "开始身体测评" }).click();
   await expect(page.getByRole("radio").first()).toBeVisible();
   let release: (() => void) | undefined;
   let intercepted!: () => void;
@@ -263,7 +263,7 @@ test("a stale tab resolves a version conflict without overwriting another tab", 
   context,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "找到我的舒展节奏" }).click();
+  await page.getByRole("button", { name: "开始身体测评" }).click();
   await expect(page.getByRole("radio").first()).toBeVisible();
   const state = await (await page.request.get("/api/v1/me")).json();
   const changed = await context.request.put(
@@ -291,7 +291,7 @@ test("input feedback, unsaved values, and direct result access are handled", asy
   browser,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "找到我的舒展节奏" }).click();
+  await page.getByRole("button", { name: "开始身体测评" }).click();
   await page.getByRole("button", { name: "保存并继续" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "请选择" }),
@@ -319,7 +319,7 @@ test("a failed save keeps the answer and retries without falsely advancing", asy
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "找到我的舒展节奏" }).click();
+  await page.getByRole("button", { name: "开始身体测评" }).click();
   await page.getByRole("radio", { name: /轻盈一点/ }).click();
   await page.route(
     "**/api/v1/assessments/*/steps/goal",
@@ -345,7 +345,7 @@ test("starting again after the cookie disappears creates a fresh identity withou
   context,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "找到我的舒展节奏" }).click();
+  await page.getByRole("button", { name: "开始身体测评" }).click();
   await expect(page.getByRole("radio").first()).toBeVisible();
   const original = await (await page.request.get("/api/v1/me")).json();
   await page.getByRole("link", { name: "舒展 Studio 首页" }).click();

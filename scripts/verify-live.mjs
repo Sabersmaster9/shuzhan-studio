@@ -14,7 +14,7 @@ const { values } = parseArgs({
 });
 if (!values["base-url"] || !values["create-demo-records"]) {
   console.error(
-    "Usage: node scripts/verify-live.mjs --base-url https://your-deployment --create-demo-records [--out .local/live-check]\nCreates three synthetic identities, three completed assessments and two demo payment events. Requires demo payments; never resets or deletes a database.",
+    "Usage: node scripts/verify-live.mjs --base-url https://your-deployment --create-demo-records [--out .local/live-check]\nCreates three synthetic identities, four completed assessments and three demo payment events. Requires demo payments; never resets or deletes a database.",
   );
   process.exit(2);
 }
@@ -369,6 +369,77 @@ try {
   passed(
     "confirmed fresh identity is unpaid and isolated; original paid record stays intact",
   );
+  const deskRoot = "/api/v1/assessments";
+  let { data: desk } = await request(
+    resetOwner,
+    deskRoot,
+    "POST",
+    { schemaVersion: 3 },
+    201,
+  );
+  const deskPath = deskRoot + "/" + desk.id;
+  for (const [field, value] of Object.entries({
+    focus: "upper",
+    bout: "long",
+    space: "roam",
+    window: "two",
+    cue: "meeting",
+  })) {
+    ({ data: desk } = await request(
+      resetOwner,
+      deskPath + "/steps/" + field,
+      "PUT",
+      { expectedVersion: desk.version, data: { [field]: value } },
+    ));
+  }
+  assert.equal(
+    (await request(resetOwner, "/api/v1/me")).data.deskDraft.id,
+    desk.id,
+  );
+  await request(resetOwner, deskPath + "/submit", "POST", {
+    expectedVersion: desk.version,
+  });
+  const deskPreview = (await request(resetOwner, deskPath + "/result")).data;
+  assert.equal(deskPreview.kind, "desk");
+  assert.equal(deskPreview.summary.first.steps.length, 4);
+  assert.ok(!("details" in deskPreview) && !("bmi" in deskPreview.summary));
+  await request(owner, deskPath + "/result", "GET", undefined, 404);
+  await request(
+    resetOwner,
+    deskPath + "/practice/1",
+    "PUT",
+    { completed: true, expectedVersion: 0 },
+    403,
+  );
+  passed(
+    "5 workday questions, first routine free, owner isolation and locked progress",
+  );
+  await request(resetOwner, "/pay", "POST", {
+    eventId: randomUUID(),
+    assessmentId: desk.id,
+    planCode: "studio_30d",
+  });
+  const record = { completed: true, routine: "quiet", expectedVersion: 0 };
+  for (let n = 0; n < 2; n++)
+    await request(resetOwner, deskPath + "/practice/1", "PUT", record);
+  const deskFull = (await request(resetOwner, deskPath + "/result")).data
+    .details;
+  assert.equal(deskFull.algorithmVersion, "workday-v1");
+  assert.equal(deskFull.days.length, 5);
+  assert.equal(deskFull.checkins[0].version, 1);
+  assert.equal(deskFull.checkins[0].routine, "quiet");
+  await request(
+    resetOwner,
+    deskPath + "/practice/1",
+    "PUT",
+    { ...record, routine: "quick" },
+    409,
+  );
+  await request(resetOwner, deskPath + "/practice/1", "PUT", {
+    completed: false,
+    expectedVersion: 1,
+  });
+  passed("workday plan, five days, seated routine replay, conflict and undo");
   const crossOrigin = await raw("/api/v1/sessions", {
     method: "POST",
     body: {},

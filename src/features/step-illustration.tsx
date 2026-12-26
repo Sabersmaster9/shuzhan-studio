@@ -1,6 +1,6 @@
 import Image from "next/image";
 import type { StepKey } from "@/domain/assessment";
-type Scene = StepKey | "review" | "checkout" | "about" | "report";
+type Scene = "office" | StepKey | "review" | "checkout" | "about" | "report";
 export function StepIllustration({
   scene,
   sex,
@@ -10,6 +10,7 @@ export function StepIllustration({
 }) {
   const variant = sex === "male" ? "m" : "f";
   const sources: Record<Scene, string> = {
+    office: "office",
     goal: "goal",
     sex: "sex",
     age: "tea-" + variant,

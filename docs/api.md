@@ -34,9 +34,23 @@
 | 422       | 字段、类型、范围或组合业务约束不符       |
 | 500       | 未预期失败；事务回滚，返回通用错误       |
 
-## 测评
+## 工位测评 v6
 
-- `POST /api/v1/assessments` 优先返回已有草稿，并发调用也只有一个。新建时网页发送 `{"schemaVersion":2}`，旧客户端发送 `{}` 或显式版本 1。返回草稿包含版本 2 时使用 14 题，省略该字段时为 8 题。
+网页主入口以 `{"schemaVersion":3}` 创建测评。与身体测评各自最多一份活动草稿。GET /api/v1/me 在有工位草稿时附加 deskDraft，原 draft 只表示身体测评。工位草稿含 id、status、schemaVersion、version、answers。恢复到首个缺失的步骤，答完后进入确认页。写入、提交、解锁和打卡复用下文的相同路径。每步按相同名称发送单一字段，例如 `PUT /api/v1/assessments/:id/steps/space` 发送 `{"expectedVersion":2,"data":{"space":"chair"}}`。
+
+| 步骤   | 取值                          |
+| ------ | ----------------------------- |
+| focus  | upper / legs / whole          |
+| bout   | short / hour / long / unknown |
+| space  | chair / roam                  |
+| window | one / two / three             |
+| cue    | meeting / task / water        |
+
+五项均为必填枚举。报告含 kind=desk，免费 summary 提供第一天、时间、理由和工位调整提示。解锁后 details 增加 days、checkins、algorithmVersion。历史条目仅有 id、submittedAt、kind。完成打卡可以同时指定 routine，默认 regular。仅允许可离座计划选择 quiet，仅多于一分钟的计划允许 quick。相同结果重放不增加版本，不同版本的过期写入返回 409。撤销清空 routine。模拟权益在两类测评之间通用。
+
+## 身体测评
+
+- `POST /api/v1/assessments` 优先返回已有草稿，并发调用也只有一个身体测评草稿。新建时网页发送 `{"schemaVersion":2}`，旧客户端发送 `{}` 或显式版本 1。返回草稿包含版本 2 时使用 14 题，省略该字段时为 8 题。
 - `GET /api/v1/assessments/:id`：自己的答案、version、completedSteps、nextStep、updatedAt。无计算或付费结果。
 - `PUT /api/v1/assessments/:id/steps/:step`：保存一组答案。形如 `{"expectedVersion":0,"data":{"goal":"lose"}}`。
 - `POST /api/v1/assessments/:id/submit`：形如 `{"expectedVersion":8}`。从数据库读取完整答案计算并持久化。重复提交同一已提交记录返回同一记录标识。

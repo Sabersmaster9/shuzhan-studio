@@ -1,4 +1,6 @@
 "use client";
+import { DeskReport } from "./desk-report";
+import type { DeskResult } from "@/domain/desk";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -49,7 +51,7 @@ const formatDate = (date: string) =>
     timeZone: "UTC",
   }).format(new Date(date));
 export function Results({ id }: { id: string }) {
-  const { data, error, retry } = useResource<ReportDTO>(
+  const { data, error, retry } = useResource<ReportDTO | DeskResult>(
     `/api/v1/assessments/${encodeURIComponent(id)}/result`,
   );
 
@@ -64,6 +66,8 @@ export function Results({ id }: { id: string }) {
         </div>
       ) : !data ? (
         <Loading label="正在打开你的健康报告…" />
+      ) : "kind" in data ? (
+        <DeskReport key={data.assessmentId} data={data} reload={retry} />
       ) : (
         <ReportView key={data.assessmentId} data={data} reload={retry} />
       )}
@@ -197,6 +201,9 @@ function ReportView({
           </div>
         </section>
       )}
+      <Link className="work-cross" href="/desk/sample">
+        经常久坐？看看开会间隙能做的工位练习 →
+      </Link>
       <div className="report-grid">
         <section className="card bmi-card">
           <span className="card-kicker">身体指标 · BMI</span>
@@ -476,9 +483,14 @@ function Metric({
 }
 export function Checkout({ assessmentId }: { assessmentId: string }) {
   const { invalidate } = useSessionResource();
-  const report = useResource<ReportDTO>(
+  const report = useResource<ReportDTO | DeskResult>(
     `/api/v1/assessments/${encodeURIComponent(assessmentId)}/result`,
   );
+  const desk = report.data && "kind" in report.data ? report.data : null;
+  const first =
+    report.data && !("kind" in report.data)
+      ? report.data.summary.firstPractice
+      : undefined;
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>();
   const router = useRouter();
@@ -510,19 +522,35 @@ export function Checkout({ assessmentId }: { assessmentId: string }) {
         <BackLink href={`/results/${assessmentId}`}>返回我的摘要</BackLink>
         <div className="checkout-grid">
           <div className="checkout-copy">
-            <StepIllustration scene="checkout" />
-            <Eyebrow>MORE CLARITY, LESS PRESSURE</Eyebrow>
+            <StepIllustration scene={desk ? "office" : "checkout"} />
+            <Eyebrow>{desk ? "工位轻运动 · 5 日计划" : "居家轻运动"}</Eyebrow>
             <h1>
-              {report.data?.summary.firstPractice
-                ? "从第一天开始，"
-                : "读懂数据，"}
+              {desk
+                ? "让下一次休息，"
+                : first
+                  ? "从第一天开始，"
+                  : "读懂数据，"}
               <br />
-              <span className="text-accent">把计划带回家。</span>
+              <span className="text-accent">
+                {desk ? "有个好安排。" : "把计划带回家。"}
+              </span>
             </h1>
             <p className="lead">
-              {report.data?.summary.firstPractice
-                ? `第一天共 ${report.data.summary.firstPractice.minutes} 分钟，包含${report.data.summary.firstPractice.title}。解锁后查看每一段怎么练。`
-                : "结合你的目标和日常习惯，了解能量估算与适用范围。"}
+              {desk
+                ? desk.summary.cue +
+                  "，留出 " +
+                  desk.summary.duration +
+                  " 分钟。" +
+                  (desk.summary.seated
+                    ? "五天都能在座位上练。"
+                    : "可以离座时走两步，下场会议随时切回座位版。")
+                : first
+                  ? "第一天共 " +
+                    first.minutes +
+                    " 分钟，包含" +
+                    first.title +
+                    "。解锁后查看每一段怎么练。"
+                  : "结合你的目标和日常习惯，了解能量估算与适用范围。"}
             </p>
             <ul className="check-list">
               {(report.data?.benefits ?? benefits).map((b) => (
@@ -532,9 +560,11 @@ export function Checkout({ assessmentId }: { assessmentId: string }) {
             <div className="checkout-note">
               <Leaf size={22} />
               <p>
-                进步有很多种样子。
+                {desk ? "第一天随时可以免费跟练。" : "进步有很多种样子。"}
                 <br />
-                <strong>更了解身体，也是一种。</strong>
+                <strong>
+                  {desk ? "解锁后可重测和调整安排。" : "更了解身体，也是一种。"}
+                </strong>
               </p>
             </div>
           </div>
@@ -556,7 +586,9 @@ export function Checkout({ assessmentId }: { assessmentId: string }) {
               </li>
               <li>
                 <Check size={17} />
-                趋势估算受模型适用范围限制
+                {desk
+                  ? "5 日计划可重复查看，打卡可撤销"
+                  : "趋势估算受模型适用范围限制"}
               </li>
               <li>
                 <Check size={17} />

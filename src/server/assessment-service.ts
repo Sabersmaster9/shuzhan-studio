@@ -1,4 +1,14 @@
 import { Prisma, type Assessment } from "@prisma/client";
+import {
+  deskSchema,
+  deskVersion,
+  buildDesk,
+  deskResult,
+  routineSchema,
+  type DeskDraft,
+  type DeskPlan,
+} from "@/domain/desk";
+import { versionSchema } from "@/domain/assessment";
 import { z } from "zod";
 import {
   answerSchema,
@@ -41,7 +51,17 @@ export function answersOf(a: Assessment): DraftAnswers {
   }
   return answers;
 }
-export function assessmentDTO(a: Assessment): AssessmentDTO {
+function deskDTO(a: Assessment): DeskDraft {
+  return {
+    id: a.id,
+    status: a.status,
+    version: a.version,
+    schemaVersion: 3,
+    answers: deskSchema.partial().parse(a.desk),
+  };
+}
+export function assessmentDTO(a: Assessment): AssessmentDTO | DeskDraft {
+  if (a.schemaVersion === 3) return deskDTO(a);
   const answers = answersOf(a);
   return {
     id: a.id,
@@ -63,12 +83,16 @@ export async function ownedAssessment(userId: string, id: string) {
 }
 export async function startAssessment(
   userId: string,
-  schemaVersion: 1 | 2 = 1,
+  schemaVersion: 1 | 2 | 3 = 1,
 ) {
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
     const current = await tx.assessment.findFirst({
-      where: { userId, status: "draft" },
+      where: {
+        userId,
+        status: "draft",
+        schemaVersion: schemaVersion === 3 ? 3 : { not: 3 },
+      },
     });
     if (current) return assessmentDTO(current);
     return assessmentDTO(
@@ -93,6 +117,38 @@ export async function saveStep(
   input: unknown,
 ) {
   uuid(id);
+  if (Object.hasOwn(deskSchema.shape, stepKey)) {
+    const field = stepKey as keyof typeof deskSchema.shape;
+    const { expectedVersion, data } = z
+      .object({
+        expectedVersion: versionSchema,
+        data: z.object({ [field]: deskSchema.shape[field] }).strict(),
+      })
+      .strict()
+      .parse(input);
+    return db.$transaction(async (tx) => {
+      const a = await lockAssessment(tx, userId, id);
+      if (a.schemaVersion !== 3 || a.status !== "draft")
+        throw new ApiError(409, "SCHEMA_MISMATCH", "请重新打开工位测评。");
+      const answers = deskSchema.partial().parse(a.desk);
+      if (answers[field] === data[field]) return deskDTO(a);
+      if (a.version !== expectedVersion)
+        throw new ApiError(
+          409,
+          "VERSION_CONFLICT",
+          "另一页面已保存新答案，请重新载入。",
+        );
+      return deskDTO(
+        await tx.assessment.update({
+          where: { id },
+          data: {
+            desk: deskSchema.partial().parse({ ...answers, ...data }),
+            version: { increment: 1 },
+          },
+        }),
+      );
+    });
+  }
   const step = extendedSteps.find((s) => s.key === stepKey);
   if (!step && stepKey !== "time")
     throw new ApiError(404, "STEP_NOT_FOUND", "未找到这个步骤。");
@@ -107,6 +163,8 @@ export async function saveStep(
         "ALREADY_SUBMITTED",
         "这份报告已生成，请重新开始一份测评。",
       );
+    if (a.schemaVersion === 3)
+      throw new ApiError(409, "SCHEMA_MISMATCH", "工位测评不需要身体数据。");
     if (step?.optional && a.schemaVersion !== 2)
       throw new ApiError(409, "SCHEMA_MISMATCH", "此草稿沿用八题版本。");
     if (
@@ -152,6 +210,27 @@ export async function submitAssessment(
         "VERSION_CONFLICT",
         "答案已更新，请检查最新答案后重新提交。",
       );
+    if (a.schemaVersion === 3) {
+      const answers = deskSchema.parse(a.desk);
+      const plan = buildDesk(answers);
+      const now = new Date();
+      await tx.assessmentResult.create({
+        data: {
+          assessmentId: id,
+          inputVersion: a.version,
+          inputSnapshot: answers,
+          algorithmVersion: deskVersion,
+          report: plan,
+          computedAt: now,
+          checkins: { create: plan.days.map(({ day }) => ({ day })) },
+        },
+      });
+      await tx.assessment.update({
+        where: { id },
+        data: { status: "submitted", submittedAt: now },
+      });
+      return { assessmentId: id, status: "submitted" as const };
+    }
     if (a.schemaVersion === 2) profileSchema.parse(a.profile);
     const answers = answerSchema.parse(answersOf(a));
     const now = new Date();
@@ -194,6 +273,17 @@ export async function getResult(userId: string, id: string) {
   ]);
   if (!result)
     throw new ApiError(409, "NOT_SUBMITTED", "请先完成测评并生成报告。");
+  if (result.algorithmVersion === deskVersion)
+    return deskResult(
+      id,
+      result.report as unknown as DeskPlan,
+      {
+        active: hasAccess(sub, new Date()),
+        expiresAt: sub?.currentPeriodEnd.toISOString() ?? null,
+      },
+      result.computedAt.toISOString(),
+      result.checkins.map(checkDTO),
+    );
   return publicReport(
     id,
     result.inputSnapshot as unknown as Answers,
@@ -211,8 +301,13 @@ export async function getResult(userId: string, id: string) {
   );
 }
 export async function me(userId: string, sessionId: string) {
-  const [draft, last, sub] = await Promise.all([
-    db.assessment.findFirst({ where: { userId, status: "draft" } }),
+  const [draft, desk, last, sub] = await Promise.all([
+    db.assessment.findFirst({
+      where: { userId, status: "draft", schemaVersion: { not: 3 } },
+    }),
+    db.assessment.findFirst({
+      where: { userId, status: "draft", schemaVersion: 3 },
+    }),
     db.assessment.findFirst({
       where: { userId, status: "submitted" },
       orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
@@ -222,6 +317,7 @@ export async function me(userId: string, sessionId: string) {
   ]);
   return {
     sessionId,
+    ...(desk ? { deskDraft: deskDTO(desk) } : {}),
     draft: draft ? assessmentDTO(draft) : null,
     latestReportId: last?.id ?? null,
     subscription: {
@@ -235,12 +331,19 @@ function checkDTO({
   day,
   version,
   completedAt,
+  routine,
 }: {
+  routine?: string | null;
   day: number;
   version: number;
   completedAt: Date | null;
 }) {
-  return { day, version, completedAt: completedAt?.toISOString() ?? null };
+  return {
+    day,
+    version,
+    ...(routine ? { routine: routineSchema.parse(routine) } : {}),
+    completedAt: completedAt?.toISOString() ?? null,
+  };
 }
 
 export async function setPracticeCheck(
@@ -256,9 +359,27 @@ export async function setPracticeCheck(
       .regex(/^[1-7]$/)
       .parse(dayKey),
   );
-  const { completed, expectedVersion } = checkSchema.parse(input);
   return db.$transaction(async (tx) => {
-    await lockAssessment(tx, userId, id);
+    const a = await lockAssessment(tx, userId, id);
+    const desk = a.schemaVersion === 3;
+    const check = desk
+      ? checkSchema.extend({ routine: routineSchema.optional() }).parse(input)
+      : checkSchema.parse(input);
+    const { completed, expectedVersion } = check;
+    const routine =
+      desk && completed
+        ? routineSchema.parse(
+            "routine" in check ? (check.routine ?? "regular") : "regular",
+          )
+        : null;
+    if (desk && routine) {
+      const context = deskSchema.parse(a.desk);
+      if (
+        (routine === "quiet" && context.space === "chair") ||
+        (routine === "quick" && context.window === "one")
+      )
+        throw new ApiError(422, "INVALID_ROUTINE", "该计划不包含这个版本。");
+    }
     const subscription = await tx.subscription.findUnique({
       where: { userId },
     });
@@ -270,7 +391,11 @@ export async function setPracticeCheck(
     if (!current)
       throw new ApiError(404, "NO_PRACTICE", "这一天没有安排练习。");
     // The lock covers read, comparison and update. A retry never toggles a completed session off.
-    if (Boolean(current.completedAt) === completed) return checkDTO(current);
+    if (
+      Boolean(current.completedAt) === completed &&
+      current.routine === routine
+    )
+      return checkDTO(current);
     if (current.version !== expectedVersion)
       throw new ApiError(
         409,
@@ -282,6 +407,7 @@ export async function setPracticeCheck(
         where,
         data: {
           completedAt: completed ? now : null,
+          routine,
           version: { increment: 1 },
         },
       }),
@@ -315,19 +441,28 @@ export async function reportHistory(userId: string, before?: string) {
     select: {
       id: true,
       submittedAt: true,
+      schemaVersion: true,
       goal: true,
       weightKg: true,
       targetKg: true,
     },
   });
   return {
-    items: rows.slice(0, pageSize).map((row) => ({
-      id: row.id,
-      submittedAt: row.submittedAt!.toISOString(),
-      goal: row.goal!,
-      weightKg: row.weightKg!.toNumber(),
-      targetKg: row.targetKg!.toNumber(),
-    })),
+    items: rows.slice(0, pageSize).map((row) =>
+      row.schemaVersion === 3
+        ? {
+            id: row.id,
+            submittedAt: row.submittedAt!.toISOString(),
+            kind: "desk" as const,
+          }
+        : {
+            id: row.id,
+            submittedAt: row.submittedAt!.toISOString(),
+            goal: row.goal!,
+            weightKg: row.weightKg!.toNumber(),
+            targetKg: row.targetKg!.toNumber(),
+          },
+    ),
     next: rows.length > pageSize ? rows[pageSize - 1].id : null,
   };
 }

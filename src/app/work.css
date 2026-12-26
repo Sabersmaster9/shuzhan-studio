@@ -1,0 +1,722 @@
+.work-wrap {
+  width: min(1080px, calc(100% - 90px));
+  margin: 0 auto;
+}
+.cover .cover-art img {
+  object-position: center 22%;
+}
+.work-wrap h1,
+.work-wrap h2,
+.work-player h2,
+.why-work h2 {
+  letter-spacing: -0.02em;
+  line-height: 1.38;
+  margin: 0;
+  text-wrap: balance;
+}
+.work-wrap h1 {
+  font-size: clamp(28px, 3vw, 42px);
+  font-weight: 640;
+}
+.work-wrap h2,
+.work-player h2 {
+  font-size: clamp(21px, 2.1vw, 30px);
+  font-weight: 620;
+}
+.work-wrap h3 {
+  font-size: 19px;
+  margin: 0;
+}
+.work-wrap p,
+.work-player p {
+  color: var(--muted);
+  margin: 9px 0 0;
+  line-height: 1.85;
+}
+.work-wrap small,
+.work-player small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.work-wrap .button,
+.work-player .button {
+  width: auto;
+  min-width: 0;
+  gap: 10px;
+}
+.work-wrap .eyebrow {
+  color: var(--rust);
+  letter-spacing: 2px;
+  margin: 0 0 13px;
+}
+.work-wrap img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.work-columns,
+.try-break,
+.why-work > div,
+.desk-insight,
+.desk-session,
+.desk-upsell {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 6%;
+}
+.try-break {
+  padding: 76px 0;
+  grid-template-columns: 39% 1fr;
+  gap: 8%;
+}
+.try-break > img,
+.work-columns img {
+  border-radius: 20px 94px 20px 20px;
+}
+.try-break h2,
+.why-work h2 {
+  font-size: clamp(26px, 2.6vw, 37px);
+  margin: 10px 0 20px;
+}
+.try-break h3 {
+  margin-top: 26px;
+}
+.work-pills,
+.player-controls,
+.session-actions,
+.work-rail,
+.work-rail a,
+.work-rail button,
+.work-heading,
+.plan-count,
+.body-entry,
+.calendar-box > div,
+.work-heading a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.work-pills {
+  gap: 7px;
+}
+.work-pills button {
+  border: 1px solid #bfd1c3;
+  background: transparent;
+  border-radius: 50px;
+  padding: 8px 15px;
+  font-size: 14px;
+}
+.work-pills button[aria-pressed="true"],
+.desk-days button[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+  border-color: var(--green);
+}
+.work-pills button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.work-wrap .safety,
+.work-player .safety {
+  font-size: 13px;
+  margin: 16px 0 20px;
+  color: #72533b;
+}
+.why-work {
+  background: #f1eadc;
+  padding: 56px 0;
+}
+.why-work a,
+.work-cross,
+.work-explain a {
+  display: inline-block;
+  margin-top: 16px;
+  font-weight: 560;
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.body-entry {
+  padding: 50px 0 40px;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.body-entry > div {
+  flex: 1;
+  min-width: 240px;
+}
+.body-entry h2 {
+  font-size: 22px;
+}
+.work-quiz {
+  padding: 24px 0 60px;
+}
+.work-rail,
+.work-heading,
+.plan-count {
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--muted);
+}
+.work-rail button,
+.plain,
+.stop-player,
+.work-review button {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.work-rail a,
+.work-rail button,
+.work-heading a {
+  gap: 6px;
+}
+.work-track {
+  display: flex;
+  gap: 7px;
+  margin: 16px 0 34px;
+}
+.work-track i {
+  background: #e6e8de;
+  flex: 1;
+  height: 5px;
+  border-radius: 20px;
+}
+.work-track i[data-done="true"] {
+  background: var(--green);
+}
+.work-columns {
+  grid-template-columns: 1.13fr 1fr;
+  align-items: start;
+}
+.work-columns img {
+  grid-column: 2;
+  grid-row: 1;
+}
+.work-columns h1 {
+  font-size: clamp(24px, 2.2vw, 32px);
+  outline: none;
+}
+.work-options,
+.work-review {
+  display: grid;
+  gap: 11px;
+  margin: 23px 0;
+}
+.work-options label,
+.work-review button {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px 21px;
+  cursor: pointer;
+  text-align: left;
+}
+.work-options label:hover,
+.work-options label[data-active="true"],
+.work-review button:hover {
+  border-color: var(--green);
+  background: var(--soft);
+}
+.work-options input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--green);
+  flex: none;
+  margin: 0;
+}
+.work-options span,
+.work-review b {
+  flex: 1;
+}
+.work-options b,
+.work-review b {
+  font-size: 16px;
+  font-weight: 580;
+}
+.work-review small {
+  width: 65px;
+}
+.work-columns .button {
+  width: 100%;
+}
+.work-foot {
+  text-align: center;
+  margin-top: 14px;
+}
+.work-player {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(730px, 92vw);
+  color: var(--ink);
+  border: 0;
+  border-radius: 25px;
+  background: var(--paper);
+  padding: 40px 30px 30px;
+  max-height: 92dvh;
+}
+.work-player::backdrop {
+  background: #102b24a8;
+}
+.work-player[open] {
+  display: flex;
+  gap: 28px;
+  align-items: center;
+}
+.work-player img {
+  width: 38%;
+  height: auto;
+  border-radius: 14px 60px 14px 14px;
+}
+.work-player progress {
+  width: 100%;
+  accent-color: var(--green);
+  height: 8px;
+  display: block;
+  margin: 4px 0 17px;
+}
+.work-player p {
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+.work-player .button {
+  min-height: 45px;
+  padding: 10px 18px;
+}
+.player-controls {
+  gap: 22px;
+}
+.stop-player,
+.plain,
+.countdown {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stop-player {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  padding: 6px;
+}
+.countdown {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.countdown strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 22px;
+  color: var(--rust);
+}
+.finish-panel {
+  padding: 16px;
+}
+.finish-panel .button {
+  margin-top: 15px;
+}
+.work-report {
+  padding: 40px 0;
+}
+.work-heading {
+  align-items: end;
+  margin-bottom: 28px;
+}
+.work-heading h1 {
+  color: var(--green);
+}
+.work-heading h1 span {
+  color: var(--ink);
+}
+.desk-insight {
+  background: #e8eee3;
+  border-radius: 20px;
+  padding: 26px 32px;
+  align-items: start;
+}
+.desk-insight p {
+  font-size: 14px;
+  margin: 4px 0 0;
+}
+.desk-insight strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+.plan-count {
+  margin: 38px 0 17px;
+}
+.plan-count h2 {
+  color: var(--ink);
+  font-size: 23px;
+}
+.desk-days {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+.desk-days button {
+  border: 1px solid var(--line);
+  background: var(--white);
+  padding: 14px 18px;
+  border-radius: 15px;
+  text-align: left;
+}
+.desk-days button:hover {
+  border-color: var(--green);
+}
+.desk-days button span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+.desk-days small {
+  margin-top: 4px;
+  color: inherit;
+}
+.desk-session,
+.desk-upsell {
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  align-items: start;
+  grid-template-columns: 34% 1fr;
+  gap: 5%;
+  background: var(--white);
+  margin-top: 22px;
+}
+.session-side img {
+  border-radius: 14px 70px 14px 14px;
+}
+.session-side small {
+  margin: 20px 0 7px;
+  color: var(--rust);
+  font-weight: 560;
+}
+.session-side p {
+  font-size: 14px;
+}
+.session-content .work-pills {
+  margin-bottom: 22px;
+}
+.session-content ol {
+  margin: 10px 0 0;
+  padding: 0;
+}
+.session-content li {
+  display: flex;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.session-content li span {
+  flex: none;
+  font-size: 13px;
+  color: var(--rust);
+  padding-top: 2px;
+}
+.session-content li p {
+  margin: 3px 0 0;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.session-content > small {
+  margin-top: 12px;
+}
+.desk-upsell {
+  grid-template-columns: 1.3fr 1fr;
+  align-items: center;
+  background: #eaf0e6;
+}
+.desk-upsell .check-list {
+  margin-bottom: 0;
+}
+.desk-upsell > div + div {
+  padding: 22px;
+  text-align: center;
+  background: var(--white);
+  border-radius: 18px;
+}
+.desk-upsell strong {
+  font-size: 32px;
+}
+.desk-upsell strong small {
+  display: inline;
+}
+.desk-upsell .button {
+  display: flex;
+  margin: 16px auto;
+}
+.desk-recap {
+  margin: 30px 0;
+  padding: 28px 32px;
+  border-radius: 20px;
+  background: #f0ebdf;
+}
+.desk-recap h2 {
+  font-size: 23px;
+}
+.calendar-box,
+.work-explain {
+  margin-top: 24px;
+  border-top: 1px solid #d5d9ce;
+  padding-top: 18px;
+}
+.calendar-box summary,
+.work-explain summary {
+  font-size: 16px;
+  cursor: pointer;
+  font-weight: 550;
+}
+.calendar-box summary svg {
+  vertical-align: middle;
+}
+.calendar-box > div {
+  margin: 16px 0;
+  align-items: end;
+}
+.calendar-box input {
+  display: block;
+  border-radius: 12px;
+  padding: 9px;
+  border: 1px solid #c1c9b8;
+  background: var(--white);
+  color: inherit;
+}
+.calendar-box .button {
+  min-height: 46px;
+  padding-block: 9px;
+}
+.work-cross {
+  margin: 16px 0 20px;
+}
+@media (max-width: 900px) {
+  .work-wrap {
+    width: calc(100% - 52px);
+  }
+  .desk-days button {
+    padding: 12px;
+  }
+  .desk-session,
+  .desk-upsell {
+    padding: 20px;
+  }
+  .work-columns {
+    grid-template-columns: 1.5fr 1fr;
+    gap: 4%;
+  }
+  .try-break {
+    gap: 5%;
+  }
+}
+@media (max-width: 700px) {
+  .work-wrap {
+    width: calc(100% - 36px);
+  }
+  .cover .cover-art img {
+    aspect-ratio: 1.65;
+    object-position: 50% 0;
+  }
+  .cover .cover-copy h1 {
+    font-size: clamp(26px, 7.85vw, 40px);
+  }
+  .cover .cover-copy h1 br {
+    display: none;
+  }
+  .cover-actions .button {
+    padding-inline: 17px;
+    gap: 9px;
+  }
+  .work-columns,
+  .try-break,
+  .why-work > div,
+  .desk-insight,
+  .desk-session,
+  .desk-upsell {
+    display: block;
+  }
+  .work-quiz {
+    padding: 8px 0 38px;
+  }
+  .work-track {
+    margin: 12px 0 25px;
+  }
+  .work-columns img,
+  .try-break > img,
+  .session-side img {
+    float: right;
+    width: 29%;
+    margin: 0 0 14px 12px;
+    border-radius: 13px 32px 13px 13px;
+  }
+  .work-columns h1 {
+    font-size: 21px;
+  }
+  .work-wrap p {
+    font-size: 14px;
+  }
+  .work-options,
+  .work-review,
+  .try-break .work-pills,
+  .session-content {
+    clear: both;
+  }
+  .work-options label,
+  .work-review button {
+    padding: 13px;
+    gap: 10px;
+  }
+  .work-review small {
+    width: 55px;
+  }
+  .work-options b,
+  .work-review b {
+    font-size: 15px;
+  }
+  .work-wrap small {
+    font-size: 12px;
+  }
+  .try-break,
+  .why-work,
+  .body-entry {
+    padding: 35px 0;
+  }
+  .try-break h2 {
+    font-size: 23px;
+  }
+  .body-entry {
+    gap: 15px;
+  }
+  .body-entry > div {
+    flex-basis: 100%;
+  }
+  .work-pills button {
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+  .work-player[open] {
+    display: block;
+    padding: 30px 19px 22px;
+  }
+  .work-player img {
+    display: block;
+    margin: 0 auto 12px;
+    width: min(42%, 19dvh);
+  }
+  .player-controls {
+    gap: 14px;
+  }
+  .work-report {
+    padding: 20px 0;
+  }
+  .work-heading {
+    margin-bottom: 18px;
+  }
+  .work-heading h1 {
+    font-size: clamp(22px, 6vw, 30px);
+  }
+  .work-heading a {
+    display: none;
+  }
+  .desk-insight,
+  .desk-recap {
+    padding: 18px;
+  }
+  .desk-insight > div + div {
+    margin-top: 14px;
+  }
+  .desk-insight strong {
+    font-size: 15px;
+  }
+  .plan-count {
+    margin: 22px 0 12px;
+  }
+  .plan-count h2 {
+    font-size: 17px;
+  }
+  .desk-days {
+    gap: 5px;
+  }
+  .desk-days button {
+    padding: 11px 0;
+    font-size: 13px;
+    text-align: center;
+    border-radius: 10px;
+  }
+  .desk-days button span {
+    display: block;
+  }
+  .desk-days button svg {
+    width: 12px;
+    vertical-align: middle;
+  }
+  .desk-days small {
+    display: none;
+  }
+  .desk-session,
+  .desk-upsell {
+    padding: 18px;
+    margin-top: 14px;
+  }
+  .session-side small {
+    margin-top: 0;
+  }
+  .session-side p {
+    margin-bottom: 18px;
+  }
+  .session-content li {
+    gap: 9px;
+  }
+  .session-content h3 {
+    font-size: 17px;
+  }
+  .session-actions .button {
+    padding: 10px 13px;
+    font-size: 14px;
+    min-height: 45px;
+    gap: 6px;
+  }
+  .desk-upsell > div + div {
+    margin-top: 20px;
+  }
+  .desk-recap h2 {
+    font-size: 19px;
+  }
+}
+
+.session-actions {
+  margin-top: 12px;
+}
+.desk-tip {
+  border-left: 3px solid #c88353;
+  margin: 28px 0;
+  padding: 2px 20px;
+}
+.desk-tip b {
+  font-size: 17px;
+}
+.desk-tip a {
+  font-size: 13px;
+  text-decoration: underline;
+  color: var(--green);
+}
+.work-player .safety {
+  margin: 12px 0;
+}
+@media (max-width: 700px) {
+  .work-player h2 {
+    font-size: 21px;
+  }
+  .work-player .safety {
+    font-size: 12px;
+  }
+  .work-player img {
+    border-radius: 14px 36px 14px 14px;
+  }
+}

@@ -73,6 +73,7 @@ model Assessment {
   version        Int               @default(0)
   schemaVersion  Int               @default(1)
   profile        Json              @default("{}")
+  desk           Json              @default("{}")
   goal           Goal?
   sex            Sex?
   age            Int?
@@ -140,6 +141,7 @@ model PaymentEvent {
 model PracticeCheck {
   assessmentId String           @db.Uuid
   day          Int              @db.SmallInt
+  routine      String?          @db.VarChar(12)
   completedAt  DateTime?        @db.Timestamptz(3)
   version      Int              @default(0)
   result       AssessmentResult @relation(fields: [assessmentId], references: [assessmentId], onDelete: Cascade)

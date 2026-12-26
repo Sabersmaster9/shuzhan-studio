@@ -2,9 +2,19 @@
 
 [![Quality checks](https://github.com/Sabersmaster9/shuzhan-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Sabersmaster9/shuzhan-studio/actions/workflows/ci.yml)
 
-居家普拉提与轻运动主题的健康测评。支持匿名分步保存、进度恢复、服务端计算、免费摘要、模拟支付与完整报告；实际 PostgreSQL 集成测试验证并发和事务，Playwright 验证桌面与移动端的完整流程。
+**面试增强版 v6 · 为久坐上班族设计的工位轻运动**
 
-**面试增强版 v5**　[在线测评](https://shuzhan-studio.onrender.com/) · [先看完整虚构报告](https://shuzhan-studio.onrender.com/sample) · [技术面演示与核算](docs/interview-v5.md) · [本地接口验收](docs/evidence/local-v5.json) · [数据库关系](docs/schema.md)
+[开始体验](https://shuzhan-studio.onrender.com/) · [完整工位示例](https://shuzhan-studio.onrender.com/desk/sample) · [市场调研、研究边界和演示路线](docs/workday-research.md) · [协议](docs/api.md) · [数据约束](docs/schema.md)
+
+散会、交稿、喝水后，留出 1 到 3 分钟。首页可以直接跟练。五个问题确定部位偏好、连续坐姿、可否离座、空档和开始时机。无需体重。首日动作、分段计时和工位自查免费。完整方案提供 5 个工作日的安排、适用的备选版本、打卡回顾和日历。30 天模拟权益内可以重测，没有真实扣款。
+
+[规则测试](tests/unit/desk.test.ts) 遍历 216 种组合。浏览器可切换座位版或忙碌版，打卡记录实际选用的版本。日历在浏览器生成，切到后台自动暂停计时，无摄像头或传感器监测。[聚合查询](scripts/workday-summary.sql) 只能反映演示环境中的业务记录。
+
+### 独立的身体测评
+
+支持匿名分步保存、进度恢复、服务端计算、免费摘要、模拟支付与完整报告；实际 PostgreSQL 集成测试验证并发和事务，Playwright 验证桌面与移动端的完整流程。
+
+**身体报告 v5**　[在线测评](https://shuzhan-studio.onrender.com/) · [先看完整虚构报告](https://shuzhan-studio.onrender.com/sample) · [技术面演示与核算](docs/interview-v5.md) · [本地接口验收](docs/evidence/local-v5.json) · [数据库关系](docs/schema.md)
 
 - 新建测评包含 8 项基础信息和 6 项选填。腰围、两种强度的有氧活动、力量训练、久坐和睡眠用于身体概况与行动提示。旧草稿沿用原题序。
 - 体重情景可在同一张图上对照两种假设，拖动看同日差异，比较首末两个等长时间段。旧版报告保留提交时的快照。
@@ -98,7 +108,7 @@ erDiagram
 
 `assessments` 的核心答案是枚举、整数和 Decimal 列，草稿允许为空；`assessment_results` 保存版本化的 JSONB 输入快照与计算报告。报告不用于大规模指标查询，JSONB 能将同一算法版本的完整结果作为一个原子值保存；若后续需要结果筛选与统计，可将 BMI、摄入量等提升为独立索引列。
 
-`subscriptions` 是会员状态的唯一来源，用户表不重复存 `isPaid`。支付事件的 eventId 全局唯一。迁移包含范围检查、提交完整性、有效期检查，以及“每位用户最多一个草稿”的部分唯一索引。Supabase 环境下全部业务表开启 RLS，不给浏览器角色直接读写权限，访问统一经过服务端。
+`subscriptions` 是会员状态的唯一来源，用户表不重复存 `isPaid`。支付事件的 eventId 全局唯一。迁移包含范围检查、提交完整性、有效期检查，以及“同一用户的工位和身体测评各最多一个草稿”的部分唯一索引。Supabase 环境下全部业务表开启 RLS，不给浏览器角色直接读写权限，访问统一经过服务端。
 
 - **增量保存**：请求指定一个问题组和 `expectedVersion`。事务锁定测评行，相同值安全重放；有变化时版本必须匹配，更新只影响该组并增加版本。冲突返回 409，界面要求载入最新答案并确认。
 - **恢复**：从有效字段推导已完成步骤和首个缺失项。回退与修改不会抹去其他步骤。

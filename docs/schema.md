@@ -1,6 +1,6 @@
 # 数据库关系与建模说明
 
-下图为 v5 的关系。此前交付的 [v3 图](assets/schema.svg) 仅作历史对照。
+下图为 v6 的关系。此前交付的 [v3 图](assets/schema.svg) 仅作历史对照。
 
 ```mermaid
 erDiagram
@@ -29,6 +29,7 @@ erDiagram
     int version
     int schemaVersion
     jsonb profile
+    jsonb desk
     enum goal
     enum sex
     int age
@@ -52,6 +53,7 @@ erDiagram
   practice_checks {
     uuid assessmentId PK,FK
     smallint day PK
+    varchar routine
     timestamptz completedAt
     int version
   }
@@ -76,9 +78,15 @@ erDiagram
 
 测评的 draft/submitted 状态共用一张表，不另设草稿表。答案使用枚举、整数和 Decimal 列便于约束；结果采用 JSONB 原子快照，关联输入版本和算法版本。用户最多一个订阅记录，订阅状态与有效期是服务端权限判断的来源。
 
-关键数据库约束：每位用户最多一个 draft 的部分唯一索引、身体数据范围 CHECK、submitted 完整性 CHECK、会话/订阅日期检查、结果与 assessment 一对一、支付 eventId 全局唯一。所有业务表开启 RLS；浏览器角色没有直接读写权限，应用通过服务端检查会话与归属。
+关键数据库约束：每位用户在工位、身体两类测评中各最多一个 draft 的部分唯一索引、身体数据范围 CHECK、submitted 完整性 CHECK、会话/订阅日期检查、结果与 assessment 一对一、支付 eventId 全局唯一。所有业务表开启 RLS；浏览器角色没有直接读写权限，应用通过服务端检查会话与归属。
 
 原始定义见 [Prisma Schema](../prisma/schema.prisma)；数据库不变量和 RLS 见 [初始迁移](../prisma/migrations/202612210001_initial/migration.sql)。图中为关键字段，完整创建/更新时间及索引以迁移为准。
+
+## v6 的工位测评
+
+[工位迁移](../prisma/migrations/202612260002_desk/migration.sql) 在一个事务内创建两个部分唯一索引，替换旧的单草稿索引并调整提交检查。schemaVersion=3 的 desk 限定五个枚举键，不能携带身体字段。版本 1、2 保留原完整性要求，desk 必须为空。需要回退时先停用新流程并保留新记录，不能在已有双草稿和工位记录时直接恢复旧约束或旧版应用。
+
+服务端在事务内建立 workday-v1 快照和五条打卡行。打卡版本与测评版本独立，routine 记录常规、座位或忙碌版。日历只保留通用提醒。汇总时长来自打卡对应的计划时长，服务端不采集计时器或相机数据。
 
 ## v5 的问卷兼容
 

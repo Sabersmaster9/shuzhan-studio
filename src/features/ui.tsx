@@ -33,7 +33,7 @@ export function Shell({
           </span>
         </Link>
         <nav>
-          <Link href="/sample" className="quiet-link">
+          <Link href="/desk/sample" className="quiet-link">
             报告示例
           </Link>
           <Link href="/about" className="quiet-link">
@@ -43,7 +43,7 @@ export function Shell({
       </header>
       <main>{children}</main>
       <footer className="site-footer">
-        <span>舒展 STUDIO · 居家轻运动</span>
+        <span>舒展 STUDIO · 工作日轻运动</span>
         <div>
           <Link href="/about">模型与隐私说明</Link>
           <span>演示项目 · 无真实扣费</span>

@@ -1,4 +1,5 @@
 "use client";
+import { TryBreak } from "./desk-player";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,7 +10,7 @@ import {
   ListChecks,
   BookOpen,
   ClipboardList,
-  ChartNoAxesCombined,
+  Armchair,
   CalendarCheck2,
 } from "lucide-react";
 import Image from "next/image";
@@ -26,10 +27,11 @@ export function Home() {
     ready,
     error: sessionError,
     remember,
+    invalidate,
   } = useSessionResource();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>();
-  async function start() {
+  async function start(desk = false) {
     setBusy(true);
     setError(undefined);
     try {
@@ -42,7 +44,7 @@ export function Home() {
       const createDraft = () =>
         api<AssessmentDTO>("/api/v1/assessments", {
           method: "POST",
-          data: { schemaVersion: 2 },
+          data: { schemaVersion: desk ? 3 : 2 },
         });
       let a: AssessmentDTO;
       try {
@@ -56,6 +58,11 @@ export function Home() {
         });
         a = await createDraft();
       }
+      if (desk) {
+        invalidate();
+        router.push("/desk/" + a.id);
+        return;
+      }
       remember(session.sessionId, a);
       router.push(a.nextStep === "review" ? "/review" : `/quiz/${a.nextStep}`);
     } catch (e) {
@@ -65,44 +72,47 @@ export function Home() {
   }
   return (
     <Shell>
-      <section className="cover wrap">
+      <section id="start" className="cover wrap">
         <div className="cover-copy">
-          <Eyebrow>居家轻运动测评</Eyebrow>
+          <Eyebrow>为久坐上班族设计 · 工位轻运动</Eyebrow>
           <h1>
-            舒展身体，
+            坐久了，
             <br />
-            也舒展<span>生活</span>。
+            给自己<span>两分钟</span>。
           </h1>
           <p className="cover-desc">
-            读懂身体围度、活动量和睡眠，
+            刚开完会，肩背发紧？趁下一件事还没开始，
             <br />
-            找到这周可以坚持的居家练习。
+            在座位上舒展，或起身走一走。
           </p>
           <div className="cover-meta">
             <span>
-              <Clock3 />约 3 分钟
+              <Clock3 />约 1 分钟
             </span>
             <span>
-              <ListChecks />8 题 + 6 项选填
+              <ListChecks />5 个问题
             </span>
-            <span>免费摘要</span>
+            <span>不用填体重</span>
           </div>
           <div className="cover-actions">
-            <Button busy={busy} busyLabel="正在准备测评…" onClick={start}>
+            <Button
+              busy={busy}
+              busyLabel="正在准备测评…"
+              onClick={() => start(true)}
+            >
               {!ready
                 ? "开始 / 继续测评"
-                : me?.draft
-                  ? "继续我的测评"
-                  : "找到我的舒展节奏"}
+                : me?.deskDraft
+                  ? "继续工位测评"
+                  : "定制我的工位计划"}
               <ArrowRight size={19} />
             </Button>
 
-            <Link className="sample-link" href="/sample">
-              <BookOpen size={17} />
-              先看报告示例
-            </Link>
+            <a className="sample-link" href="#try">
+              先跟练 1 分钟 <ArrowRight size={16} />
+            </a>
           </div>
-          <TrustNote>无需注册 · 分步保存 · 模拟解锁不扣费</TrustNote>
+          <TrustNote>第一天免费跟练 · 无需注册 · 分步保存</TrustNote>
           {me?.subscription.active && (
             <p className="membership-note">
               当前浏览器已有有效的 30
@@ -134,10 +144,10 @@ export function Home() {
         </div>
         <div className="cover-art">
           <Image
-            src="/studio.webp"
+            src="/quiz/office.webp"
             width={1254}
             height={1254}
-            alt="湖畔晨光中，一位女性坐在垫上侧身伸展"
+            alt="午后阳光洒进办公室，一位上班族暂时离开键盘，放松肩膀"
             decoding="sync"
             priority
             unoptimized
@@ -149,18 +159,18 @@ export function Home() {
           {[
             {
               Icon: ClipboardList,
-              name: "记录日常",
-              copy: "随时离开，回来接着填",
+              name: "找个开始信号",
+              copy: "散会、交稿，或放下水杯",
             },
             {
-              Icon: ChartNoAxesCombined,
-              name: "读懂身体数据",
-              copy: "免费查看 BMI、目标和第一个动作",
+              Icon: Armchair,
+              name: "留在座位也能练",
+              copy: "肩背舒展、脚踝活动，无需换装",
             },
             {
               Icon: CalendarCheck2,
-              name: "安排第一周",
-              copy: "解锁分段练习和每日打卡",
+              name: "忙的时候也有备选",
+              copy: "每次 1–3 分钟，可导入日历",
             },
           ].map(({ Icon, name, copy }) => (
             <article key={name}>
@@ -172,6 +182,46 @@ export function Home() {
             </article>
           ))}
         </div>
+      </section>
+      <TryBreak />
+      <section className="why-work">
+        <div className="work-wrap">
+          <div>
+            <Eyebrow>为什么从轻运动开始</Eyebrow>
+            <h2>
+              一坐就是一上午？
+              <br />
+              先从一次小休息开始。
+            </h2>
+          </div>
+          <div>
+            <p>
+              世界卫生组织建议用身体活动替代一部分久坐时间，轻强度活动也算。坐着活动可以换个姿势，能离座时再走几步。
+            </p>
+            <p>
+              先把一个工作间隙用起来。第一天免费跟练，完整方案包括 5
+              天的分段动作、备选练习和打卡回顾。
+            </p>
+            <Link href="/desk/sample">看完整工位方案 ↗</Link>　
+            <Link href="/about">查看研究依据 ↗</Link>
+          </div>
+        </div>
+      </section>
+      <section className="work-wrap body-entry">
+        <div>
+          <h2>也想了解身体数据？</h2>
+          <p>
+            单独的身体测评 · 8 题和 6 项选填，含围度、睡眠、能量和体重趋势。
+          </p>
+        </div>
+        <Button disabled={busy} secondary onClick={() => start(false)}>
+          {me?.draft ? "继续我的测评" : "开始身体测评"}
+          <ArrowRight size={16} />
+        </Button>
+        <Link className="sample-link" href="/sample">
+          <BookOpen size={17} />
+          先看报告示例
+        </Link>
       </section>
       <section className="wrap demo-section">
         <p className="small muted">
