@@ -1119,3 +1119,163 @@ it("keeps course drafts independent and persists the paid feedback and its rever
     version: 2,
   });
 });
+
+import { createHash, randomBytes } from "node:crypto";
+import { initialCatalog } from "../../src/domain/studio";
+function browserSession(initialCookie = "") {
+  let cookie = initialCookie;
+  return async (path: string, data?: unknown, status = 200) => {
+    const res = await fetch(base + "/api/v1/" + path, {
+      method: data === undefined ? "GET" : "POST",
+      headers: { cookie, "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    expect(res.status, path).toBe(status);
+    const next = res.headers.get("set-cookie");
+    if (next) cookie = next.split(";")[0];
+    return res.json();
+  };
+}
+it("upgrades a guest in place, rotates sessions and signs out other devices on password changes", async () => {
+  const guest = await client(),
+    draftBefore = await draft(guest);
+  const first = browserSession(guest.cookie),
+    second = browserSession();
+  const auth = {
+    username: "u" + randomBytes(6).toString("hex"),
+    password: randomUUID(),
+  };
+  await first("account/register", { ...auth, role: "admin" }, 422);
+  await first("account/register", auth);
+  expect((await guest.request("/api/v1/me")).status).toBe(401);
+  const me = await first("me");
+  expect(me.draft.id).toBe(draftBefore.id);
+  expect(me.account.role).toBe("member");
+  expect(JSON.stringify(me)).not.toContain("passwordHash");
+  await first("admin/overview", undefined, 403);
+  await second("account/login", auth);
+  expect((await second("me")).draft.id).toBe(draftBefore.id);
+  const next = randomUUID();
+  await first("account/password", { password: auth.password, next });
+  await second("me", undefined, 401);
+  await second("account/login", { ...auth, password: next });
+  await second("account/logout", { all: true });
+  await first("me", undefined, 401);
+  await second("me", undefined, 401);
+}, 20000);
+it("publishes a version without changing drafts, measures a course and refunds only the current grant", async () => {
+  const owner = await client(),
+    editor = await client();
+  const a = browserSession(owner.cookie),
+    b = browserSession(editor.cookie);
+  const auth = {
+    username: "u" + randomBytes(6).toString("hex"),
+    password: randomUUID(),
+  };
+  const user = {
+    username: "u" + randomBytes(6).toString("hex"),
+    password: randomUUID(),
+  };
+  await a("account/register", auth);
+  await b("account/register", user);
+  const code = randomBytes(24).toString("hex");
+  await db.studioInvite.create({
+    data: {
+      digest: createHash("sha256").update(code).digest("hex"),
+      expiresAt: new Date(Date.now() + 60000),
+    },
+  });
+  await a("account/activate", { password: auth.password, code });
+  await b("account/activate", { password: user.password, code }, 403);
+  const old = await b("assessments", { schemaVersion: 4 }, 201);
+  const content = await a("admin/content");
+  const data = structuredClone(initialCatalog);
+  data.prompts[0].title = "专用测试问题";
+  const published = await a("admin/content", {
+    version: content.version,
+    data,
+  });
+  try {
+    await a("admin/content", { version: content.version, data }, 409);
+    const fresh = await a("assessments", { schemaVersion: 4 }, 201);
+    expect(fresh.edition.prompts[0].title).toBe("专用测试问题");
+    expect((await b("assessments/" + old.id)).edition).toEqual(old.edition);
+    await a("admin/role", {
+      id: editor.userId,
+      role: "editor",
+      previous: "member",
+    });
+    await b("me", undefined, 401);
+    await b("account/login", user);
+    await b("admin/content");
+    await b("admin/users", undefined, 403);
+    await b("admin/overview", undefined, 403);
+    await a("admin/role", {
+      id: editor.userId,
+      role: "analyst",
+      previous: "editor",
+    });
+    await b("account/login", user);
+    await b("admin/overview");
+    await b("admin/content", undefined, 403);
+
+    const c = await client(),
+      course = await (
+        await c.request("/api/v1/assessments", "POST", { schemaVersion: 4 })
+      ).json();
+
+    const path = "/api/v1/assessments/" + course.id;
+    let version = course.version;
+    for (const { field } of questions) {
+      const saved = await c.request(path + "/steps/" + field, "PUT", {
+        expectedVersion: version,
+        data: { [field]: sampleAnswers[field] },
+      });
+      version = (await saved.json()).version;
+    }
+    expect(
+      (await c.request(path + "/submit", "POST", { expectedVersion: version }))
+        .ok,
+    ).toBe(true);
+    const event = { kind: "view", assessmentId: course.id };
+    await b("signals", event, 404);
+    for (let i = 0; i < 2; i++)
+      expect((await c.request("/api/v1/signals", "POST", event)).ok).toBe(true);
+    expect(await db.signal.count({ where: { assessmentId: course.id } })).toBe(
+      1,
+    );
+    const payment = payBody(course.id),
+      duplicate = payBody(course.id);
+    for (const p of [payment, duplicate])
+      expect((await c.request("/pay", "POST", p)).ok).toBe(true);
+    const overview = await a("admin/overview?range=7");
+    expect(overview.totals.views).toBeGreaterThan(0);
+    const orders = await a("admin/orders");
+    expect(
+      orders.items.find((r: { id: string }) => r.id === payment.eventId)
+        .canRefund,
+    ).toBe(true);
+    await a("admin/refund", { id: duplicate.eventId }, 409);
+    await b("admin/refund", { id: payment.eventId }, 403);
+    await a("admin/refund", { id: payment.eventId });
+    await a("admin/refund", { id: payment.eventId });
+    expect((await c.request("/pay", "POST", payment)).status).toBe(409);
+    expect((await (await c.request(path + "/result")).json()).access).toBe(
+      "preview",
+    );
+    expect(
+      (await a("admin/audit")).items.filter(
+        (r: { target: string }) => r.target === payment.eventId.slice(0, 8),
+      ),
+    ).toHaveLength(1);
+    const usersList = JSON.stringify(await a("admin/users"));
+    expect(usersList).not.toContain("passwordHash");
+    expect(usersList).not.toContain("weightKg");
+    expect((await a("admin/health")).total).toBeGreaterThan(0);
+  } finally {
+    await db.studioEdition.deleteMany({
+      where: { version: published.version },
+    });
+    await db.studioAudit.deleteMany({ where: { actor: owner.userId } });
+  }
+}, 30000);

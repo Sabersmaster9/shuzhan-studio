@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, PenLine } from "lucide-react";
 import {
-  questions,
+  questions as baseQuestions,
   label,
   clockLabel,
   type CourseDraft,
@@ -105,6 +105,10 @@ export function CourseQuiz({
   initial: CourseDraft;
   reload: () => void;
 }) {
+  const questions = baseQuestions.map((q, i) => ({
+    ...q,
+    ...initial.edition?.prompts[i],
+  }));
   const [draft, setDraft] = useState(initial);
   const first = questions.findIndex(
     (q) => initial.answers[q.field] === undefined,

@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { trackEvent } from "./signals";
 import Image from "next/image";
 import { Play, Pause, SkipForward, SkipBack, X, RotateCcw } from "lucide-react";
 import { moves, type Motion } from "@/domain/course";
@@ -12,6 +13,7 @@ export function LessonPlayer({
   title,
   active,
   storage,
+  track,
   finish,
   cta,
 }: {
@@ -19,6 +21,7 @@ export function LessonPlayer({
   title: string;
   active: number;
   storage?: string;
+  track?: string;
   finish?: () => void;
   cta: string;
 }) {
@@ -67,7 +70,14 @@ export function LessonPlayer({
         setTime(second);
         last = second;
       }
-      if (second >= duration) run(false);
+      if (second >= duration) {
+        run(false);
+        if (track)
+          trackEvent(
+            track === "trial" ? "trialFinish" : "finish",
+            track === "trial" ? undefined : track,
+          );
+      }
     }
     function hide() {
       if (document.hidden) {
@@ -81,7 +91,7 @@ export function LessonPlayer({
       clearInterval(t);
       document.removeEventListener("visibilitychange", hide);
     };
-  }, [duration, running]);
+  }, [duration, running, track]);
   useEffect(() => {
     if (!storage || !started) return;
     try {
@@ -175,6 +185,11 @@ export function LessonPlayer({
                 <button
                   className="button"
                   onClick={() => {
+                    if (track && !started)
+                      trackEvent(
+                        track === "trial" ? "trial" : "start",
+                        track === "trial" ? undefined : track,
+                      );
                     start(true);
                     run(!running);
                   }}

@@ -43,6 +43,8 @@ import {
 } from "@/domain/health";
 import { hasAccess, publicReport } from "@/domain/report";
 import { createPractice, practiceSchema } from "@/domain/practice";
+import { currentEdition } from "./catalog";
+import { identity } from "./account";
 import { db } from "./db";
 import { ApiError } from "./http";
 
@@ -77,6 +79,7 @@ function courseDTO(a: Assessment): CourseDraft {
     status: a.status,
     version: a.version,
     schemaVersion: 4,
+    ...(a.edition ? { edition: a.edition as CourseDraft["edition"] } : {}),
     answers: courseSchema.partial().parse(a.course),
   };
 }
@@ -118,8 +121,22 @@ export async function startAssessment(
       },
     });
     if (current) return assessmentDTO(current);
+    const published = schemaVersion === 4 ? await currentEdition(tx) : null;
     return assessmentDTO(
-      await tx.assessment.create({ data: { userId, schemaVersion } }),
+      await tx.assessment.create({
+        data: {
+          userId,
+          schemaVersion,
+          ...(published
+            ? {
+                edition: {
+                  version: published.version,
+                  prompts: published.data.prompts,
+                },
+              }
+            : {}),
+        },
+      }),
     );
   });
 }
@@ -371,16 +388,9 @@ export async function getResult(userId: string, id: string) {
   );
 }
 export async function me(userId: string, sessionId: string) {
-  const [draft, desk, course, last, sub] = await Promise.all([
-    db.assessment.findFirst({
-      where: { userId, status: "draft", schemaVersion: { in: [1, 2] } },
-    }),
-    db.assessment.findFirst({
-      where: { userId, status: "draft", schemaVersion: 3 },
-    }),
-    db.assessment.findFirst({
-      where: { userId, status: "draft", schemaVersion: 4 },
-    }),
+  const [drafts, account, last, sub] = await Promise.all([
+    db.assessment.findMany({ where: { userId, status: "draft" } }),
+    db.account.findUnique({ where: { userId }, select: identity }),
     db.assessment.findFirst({
       where: { userId, status: "submitted" },
       orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
@@ -388,8 +398,12 @@ export async function me(userId: string, sessionId: string) {
     }),
     db.subscription.findUnique({ where: { userId } }),
   ]);
+  const draft = drafts.find((d) => d.schemaVersion <= 2),
+    desk = drafts.find((d) => d.schemaVersion === 3),
+    course = drafts.find((d) => d.schemaVersion === 4);
   return {
     sessionId,
+    ...(account ? { account: { ...account, code: userId.slice(0, 8) } } : {}),
     ...(course ? { courseDraft: courseDTO(course) } : {}),
     ...(desk ? { deskDraft: deskDTO(desk) } : {}),
     draft: draft ? assessmentDTO(draft) : null,

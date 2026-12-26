@@ -1,3 +1,6 @@
+import { accountAction } from "@/server/account";
+import { operations } from "@/server/operations";
+import { signal } from "@/server/analytics";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import {
@@ -27,6 +30,10 @@ async function route(request: NextRequest, context: Context) {
     const { path } = await context.params;
     const [resource, id, action, step] = path;
     const method = request.method;
+    if (resource === "account" && method === "POST" && path.length === 2)
+      return accountAction(request, id);
+    if (resource === "signals" && method === "POST" && path.length === 1)
+      return signal(request);
     const freshDemo =
       resource === "sessions" && id === "fresh-demo" && path.length === 2;
     if (
@@ -63,6 +70,8 @@ async function route(request: NextRequest, context: Context) {
       return response;
     }
     const session = await requireSession(request);
+    if (resource === "admin" && path.length === 2)
+      return operations(request, session, id);
     if (resource === "me" && path.length === 1 && method === "GET")
       return json(await me(session.userId, session.id));
     if (resource === "assessments") {

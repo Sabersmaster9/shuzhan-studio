@@ -1,0 +1,141 @@
+{
+  "createdAt": "2026-12-26T13:16:14.809Z",
+  "target": "local shuzhan_test, Next.js production build",
+  "node": "v24.15.0",
+  "postgres": "17.12",
+  "index": {
+    "rows": 100000,
+    "samples": 21,
+    "unit": "ms",
+    "before": {
+      "stages": ["Aggregate", "Sort", "Seq Scan"],
+      "p50": 6.296,
+      "p95": 6.984,
+      "p99": 7.292
+    },
+    "after": {
+      "stages": ["Aggregate", "Bitmap Heap Scan", "Bitmap Index Scan"],
+      "p50": 0.17,
+      "p95": 0.2,
+      "p99": 0.246
+    }
+  },
+  "http": [
+    {
+      "concurrent": 1,
+      "requests": 300,
+      "failures": 0,
+      "requestsPerSecond": 234,
+      "p50": 3.776,
+      "p95": 6.129,
+      "p99": 7.455,
+      "endpoints": {
+        "me": {
+          "p50": 3.591,
+          "p95": 5.042,
+          "p99": 6.066
+        },
+        "history": {
+          "p50": 3.418,
+          "p95": 4.175,
+          "p99": 7.213
+        },
+        "result": {
+          "p50": 5.342,
+          "p95": 6.435,
+          "p99": 10.102
+        }
+      }
+    },
+    {
+      "concurrent": 5,
+      "requests": 300,
+      "failures": 0,
+      "requestsPerSecond": 600,
+      "p50": 7.512,
+      "p95": 12.066,
+      "p99": 19.89,
+      "endpoints": {
+        "me": {
+          "p50": 6.957,
+          "p95": 13.945,
+          "p99": 19.673
+        },
+        "history": {
+          "p50": 6.512,
+          "p95": 9.561,
+          "p99": 10
+        },
+        "result": {
+          "p50": 9.772,
+          "p95": 16.712,
+          "p99": 23.007
+        }
+      }
+    },
+    {
+      "concurrent": 15,
+      "requests": 300,
+      "failures": 0,
+      "requestsPerSecond": 613,
+      "p50": 21.546,
+      "p95": 35.173,
+      "p99": 39.566,
+      "endpoints": {
+        "me": {
+          "p50": 21.202,
+          "p95": 25.834,
+          "p99": 33.466
+        },
+        "history": {
+          "p50": 20.662,
+          "p95": 26.671,
+          "p99": 36.184
+        },
+        "result": {
+          "p50": 28.944,
+          "p95": 37.684,
+          "p99": 46.026
+        }
+      }
+    }
+  ],
+  "browser": [
+    {
+      "width": 390,
+      "LCP": 548,
+      "CLS": 0,
+      "INP": 24
+    },
+    {
+      "width": 390,
+      "LCP": 68,
+      "CLS": 0,
+      "INP": 32
+    },
+    {
+      "width": 390,
+      "LCP": 52,
+      "CLS": 0,
+      "INP": 24
+    },
+    {
+      "width": 1360,
+      "LCP": 132,
+      "CLS": 0.000006580046791443851,
+      "INP": 48
+    },
+    {
+      "width": 1360,
+      "LCP": 88,
+      "CLS": 0.000006580046791443851,
+      "INP": 80
+    },
+    {
+      "width": 1360,
+      "LCP": 148,
+      "CLS": 0.000006580046791443851,
+      "INP": 120
+    }
+  ]
+}

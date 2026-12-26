@@ -373,6 +373,10 @@ test("example is reversible and isolated from the assessment", async ({
   await page
     .locator(".cover-art img")
     .evaluate((img: HTMLImageElement) => img.decode());
+  // Home records only a page count. The standalone sample must never send mutations.
+  await expect.poll(() => writes.length).toBe(1);
+  expect(new URL(writes[0]).pathname).toBe("/api/v1/signals");
+  writes.length = 0;
   await page.getByRole("link", { name: "先看报告示例" }).click();
   await page.getByRole("button", { name: "标记完成" }).click();
   await expect(page.getByText("已完成 1 / 3 次")).toBeVisible();

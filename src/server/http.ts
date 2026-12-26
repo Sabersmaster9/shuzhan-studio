@@ -1,3 +1,4 @@
+import { record } from "./metrics";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -72,11 +73,13 @@ export async function endpoint(
   request: Request,
   action: () => Promise<NextResponse>,
 ) {
+  const start = performance.now();
   const requestId = randomUUID();
   try {
     checkOrigin(request);
     const response = await action();
     response.headers.set("X-Request-Id", requestId);
+    record(request, response.status, performance.now() - start, requestId);
     return response;
   } catch (error) {
     let status = 500,
@@ -115,6 +118,7 @@ export async function endpoint(
       status,
     );
     response.headers.set("X-Request-Id", requestId);
+    record(request, response.status, performance.now() - start, requestId);
     return response;
   }
 }

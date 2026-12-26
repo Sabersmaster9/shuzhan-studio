@@ -14,6 +14,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { useSessionResource } from "./session-context";
 import { api, RequestError } from "./api";
 
 export function Shell({
@@ -23,6 +24,7 @@ export function Shell({
   children: ReactNode;
   compact?: boolean;
 }) {
+  const account = useSessionResource().data?.account;
   return (
     <div className={compact ? "app compact" : "app"}>
       <header className="site-header">
@@ -39,8 +41,12 @@ export function Shell({
           <Link href="/desk/sample" className="quiet-link">
             课表示例
           </Link>
-          <Link href="/about" className="quiet-link">
+          <Link href="/about" className="quiet-link more-about">
             关于舒展 <ArrowRight size={14} />
+          </Link>
+          <Link className="quiet-link account-link" href="/account">
+            <UserRound size={16} />
+            {account ? "我的账户" : "登录"}
           </Link>
         </nav>
       </header>
@@ -49,6 +55,7 @@ export function Shell({
         <span>舒展 STUDIO · 工作日轻运动</span>
         <div>
           <Link href="/about">模型与隐私说明</Link>
+          <Link href="/admin">运营后台</Link>
           <span>演示项目 · 无真实扣费</span>
         </div>
       </footer>
@@ -139,6 +146,9 @@ export function ErrorNotice({
           .filter((message) => /[\u4e00-\u9fff]/.test(message))
           .slice(0, 3)
           .map((message) => <p key={message}>{message}</p>)}
+      {error instanceof RequestError &&
+        error.status >= 500 &&
+        error.requestId && <small>请求编号 {error.requestId}</small>}
       {expired ? (
         <Link href="/">
           回到首页 <ArrowRight size={14} />

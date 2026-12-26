@@ -27,6 +27,8 @@ export async function processDemoPayment(userId: string, input: unknown) {
             "EVENT_CONFLICT",
             "这个支付事件已用于其他请求。",
           );
+        if (existing.refundedAt)
+          throw new ApiError(409, "REFUNDED", "该笔模拟订单已退款。");
         return existing.outcome;
       }
       const assessment = await tx.assessment.findFirst({
@@ -70,6 +72,8 @@ export async function processDemoPayment(userId: string, input: unknown) {
           userId,
           assessmentId,
           planCode,
+          createdAt: now,
+          granted: !hasAccess(previous, now),
           requestFingerprint: fingerprint,
           outcome,
         },

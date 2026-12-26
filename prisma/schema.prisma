@@ -45,6 +45,7 @@ model User {
   id            String         @id @default(uuid()) @db.Uuid
   createdAt     DateTime       @default(now()) @db.Timestamptz(3)
   sessions      Session[]
+  account       Account?
   assessments   Assessment[]
   subscription  Subscription?
   paymentEvents PaymentEvent[]
@@ -74,6 +75,8 @@ model Assessment {
   schemaVersion  Int               @default(1)
   profile        Json              @default("{}")
   desk           Json              @default("{}")
+  edition        Json?
+  signals        Signal[]
   course         Json              @default("{}")
   goal           Goal?
   sex            Sex?
@@ -91,6 +94,7 @@ model Assessment {
   result         AssessmentResult?
   paymentEvents  PaymentEvent[]
 
+  @@index([schemaVersion, createdAt],map:"course_cohort_idx")
   @@index([userId, createdAt])
   @@index([userId, status, submittedAt, id], map: "assessment_history_idx")
   @@map("assessments")
@@ -129,6 +133,8 @@ model PaymentEvent {
   userId             String     @db.Uuid
   assessmentId       String     @db.Uuid
   planCode           String     @db.VarChar(40)
+  granted            Boolean    @default(false)
+  refundedAt         DateTime?  @db.Timestamptz(3)
   requestFingerprint String     @db.VarChar(64)
   outcome            Json
   createdAt          DateTime   @default(now()) @db.Timestamptz(3)
@@ -136,6 +142,7 @@ model PaymentEvent {
   assessment         Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@index([assessmentId])
   @@map("payment_events")
 }
 
@@ -150,4 +157,70 @@ model PracticeCheck {
 
   @@id([assessmentId, day])
   @@map("practice_checks")
+}
+
+model Account {
+  userId       String   @id @db.Uuid
+  username     String   @unique @db.VarChar(32)
+  passwordHash String   @db.VarChar(180)
+  role         String   @default("member") @db.VarChar(12)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("accounts")
+}
+
+model StudioInvite {
+  digest    String   @id @db.VarChar(64)
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@map("studio_invites")
+}
+
+model LoginBudget {
+  key      String   @id @db.VarChar(64)
+  until    DateTime @db.Timestamptz(3)
+  attempts Int
+
+  @@index([until])
+  @@map("login_budgets")
+}
+
+model StudioAudit {
+  id        Int      @id @default(autoincrement())
+  actor     String   @db.Uuid
+  action    String   @db.VarChar(40)
+  target    String   @db.VarChar(60)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("studio_audit")
+}
+
+model StudioEdition {
+  version   Int      @id
+  data      Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("studio_editions")
+}
+
+model Signal {
+  assessmentId String     @db.Uuid
+  kind         String     @db.VarChar(16)
+  day          DateTime   @db.Date
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  @@id([assessmentId, kind, day])
+  @@index([day])
+  @@map("signals")
+}
+
+model DailyCount {
+  day   DateTime @db.Date
+  kind  String   @db.VarChar(16)
+  count Int
+
+  @@id([day, kind])
+  @@map("daily_counts")
 }

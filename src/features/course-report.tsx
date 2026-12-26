@@ -1,4 +1,6 @@
 "use client";
+import { useSessionResource } from "./session-context";
+import { SignalEvent } from "./signals";
 import { useState, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -70,6 +72,7 @@ export function CourseReport({
   sample?: boolean;
   reload: () => void;
 }) {
+  const { data: me } = useSessionResource();
   const s = data.summary,
     full = data.access === "full" ? data.details : null;
   const [records, save] = useState<Check[]>(full?.checkins ?? []);
@@ -128,6 +131,7 @@ export function CourseReport({
   }
   return (
     <div className="course-page">
+      {!sample && <SignalEvent kind="view" assessmentId={data.assessmentId} />}
       <div className="course-top">
         <div>
           <span className="kicker">
@@ -219,6 +223,7 @@ export function CourseReport({
               )}
               <LessonPlayer
                 key={day + routine}
+                track={sample ? undefined : data.assessmentId}
                 active={s.active}
                 steps={steps}
                 title={lesson.title}
@@ -395,6 +400,9 @@ export function CourseReport({
       </div>
       <div className="home-resume">
         <Link href="/">重新定制课程 →</Link>
+        {!sample && me && !me.account && (
+          <Link href="/account?register=1">注册后跨设备查看</Link>
+        )}
         {!sample && <Link href="/history">历史报告</Link>}
       </div>
     </div>
@@ -415,6 +423,7 @@ export function CourseCheckout({
   return (
     <Shell compact>
       <div className="checkout-wrap course-buy">
+        <SignalEvent kind="checkout" assessmentId={course.assessmentId} />
         <BackLink href={url}>返回课表</BackLink>
         <div className="checkout-grid">
           <div>
@@ -470,7 +479,7 @@ export function CourseCheckout({
               ))}
             </ul>
             <p>模拟支付，实付 ¥0，不自动续费。</p>
-            <p>解锁后，请在当前浏览器查看课程和记录。</p>
+            <p>游客记录保存在当前浏览器对应的身份下。注册后可跨设备查看。</p>
             <ErrorNotice error={error} />
             {course.subscription.active ? (
               <Link className="button" href={url}>

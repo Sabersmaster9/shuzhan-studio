@@ -2,6 +2,15 @@
 
 [![Quality checks](https://github.com/Sabersmaster9/shuzhan-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Sabersmaster9/shuzhan-studio/actions/workflows/ci.yml)
 
+**v8 · 账户、运营后台与性能测量**
+
+[用户端](https://shuzhan-studio.onrender.com/) · [账户](https://shuzhan-studio.onrender.com/account) · [运营工作台](https://shuzhan-studio.onrender.com/admin) · [使用与部署说明](docs/operations.md) · [性能测量原始记录](docs/evidence/benchmark-v8.json)
+
+- 游客可注册保留当前进度，已有账户可以跨设备登录、改密和退出所有设备。后台按管理员、编辑、分析员分权。未授权访问工作台仅展示浏览器内的虚构样例。
+- 内容管理可调整三节首页试练课的编排、上下架与问卷提示，支持版本恢复。既有问卷草稿与历史报告保持原版。
+- 统计按测评创建日期分组，区分计时、打卡和模拟权益。模拟退款只处理当前开通订单。后台改动同步写入审计记录。
+- 本地先运行 `npm test`，再单独执行 `npm run benchmark` 测量本地独立测试库的接口、查询计划和 Chromium 页面表现。公开网站不用于压测。
+
 **v7 · 工作日轻运动**
 
 [在线体验](https://shuzhan-studio.onrender.com/) · [五日课表](https://shuzhan-studio.onrender.com/desk/sample) · [设计依据与技术面演示](docs/studio-v7.md) · [协议](docs/api.md) · [数据约束](docs/schema.md)

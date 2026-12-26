@@ -172,3 +172,13 @@ curl -sS -b cookies.txt "$BASE/api/v1/assessments/$ASSESSMENT/result" | jq .
 daily 和 longest 是 0 到 1440 的整数分钟，允许显式 null 表示没留意。两项均已知时提交要求 longest ≤ daily。omit 用去重数组，空数组表示均可。length 使用字符串 10、12 或 15。提交保存 studio-workday-v2 快照。结果 kind 为 course，免费响应仅含第一节基础版本、摘要、课程标题和权益。
 
 `PUT /api/v1/assessments/{id}/practice/{day}` 的 day 范围为 1 至 5。请求示例为 `{"expectedVersion":0,"completed":true,"routine":"quiet","effort":"hard"}`。routine 可选 regular、quiet、quick，分别为原课表、全坐姿和 10 分钟版。没有对应版本会返回 422。effort 可省略或选 light、right、hard。版本与内容不符返回 409，相同写入可安全重试。撤销时传新版本与 completed 为 false，同时清空 routine 和 effort。
+
+## v8 账户与运营
+
+统一前缀为 `/api/v1`。详见[工作台说明](operations.md)。
+
+- POST account/register 和 account/login 接收 username、password。注册保留已有游客数据，登录使用已有账户。两者成功时写新 Cookie。GET me 对注册用户额外返回 account，包含 username、role 和短编号 code。
+- POST account/password 接收 password、next。POST account/logout 支持空对象或 all 为 true。POST account/activate 需要当前密码 password 和单次授权码 code。
+- POST signals 仅允许 home、trial、trialFinish 三种首页总量事件，以及附本人工作日 assessmentId 的 view、start、finish、checkout 事件。字段为 kind 和可选的 assessmentId。
+- GET admin/overview 接受 range 为 7、30、90。GET admin/users、admin/orders、admin/audit 支持 page 从 1 开始，每页 20 条。前两者支持 q 按用户名开头查找。GET admin/health 返回当前进程的耗时统计和慢请求。GET admin/content 返回当前 version、data 和历史版本入口。
+- POST admin/content 提交 version 加 data 或 restore 目标版本。POST admin/role 提交 id、previous、role，后两者仅限 member、editor 或 analyst。POST admin/refund 提交开通事件 id。修改操作在服务端检查权限和当前状态，冲突返回 409。匿名请求返回 401，角色不符返回 403。

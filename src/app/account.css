@@ -1,0 +1,162 @@
+.site-header .account-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--green);
+  font-weight: 600;
+}
+.member-page {
+  width: min(990px, 91%);
+  margin: 4vh auto 80px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  overflow: hidden;
+}
+.account-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.member-page section {
+  padding: clamp(24px, 4vw, 55px);
+  min-width: 0;
+}
+.member-page h1 {
+  font-size: 32px;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.member-page p,
+.member-page small,
+.optout,
+.accept {
+  color: var(--muted);
+  font-size: 14px;
+}
+.member-page small {
+  font-size: 12px;
+  display: block;
+  margin-top: 4px;
+}
+.member-page button:not(.button) {
+  background: none;
+  border: none;
+  font-weight: 550;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.member-page form label {
+  display: block;
+  font-weight: 550;
+  margin: 16px 0;
+}
+.member-page input:not([type="checkbox"]) {
+  display: block;
+  padding: 11px 14px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid #b8c9bf;
+  background: white;
+  margin-top: 6px;
+  color: inherit;
+}
+.member-page input[type="checkbox"] {
+  accent-color: var(--green);
+}
+.account-tabs,
+.member-actions,
+.member-links a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.member-page .button {
+  width: 100%;
+  min-width: 0;
+}
+.account-tabs {
+  background: var(--soft);
+  border-radius: 14px;
+  padding: 4px;
+  margin: 25px 0 18px;
+}
+.account-tabs button {
+  justify-content: center;
+  flex: 1;
+  padding: 8px;
+}
+.account-tabs button[aria-pressed="true"] {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px #123d3114;
+}
+.member-links a {
+  justify-content: space-between;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+.member-actions {
+  margin: 20px 0;
+  font-size: 14px;
+}
+.member-actions button {
+  color: var(--green);
+  padding: 0;
+}
+.member-actions button:hover,
+.member-links a:hover {
+  text-decoration: underline;
+}
+.optout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 26px;
+  font-size: 13px;
+}
+.member-page [role="alert"] {
+  color: #a43f1a;
+}
+@media (max-width: 850px) {
+  .site-header nav {
+    gap: 16px;
+  }
+  .site-header .more-about {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .member-page {
+    display: block;
+    margin: 10px auto 32px;
+  }
+  .account-art img {
+    height: 153px;
+    object-position: center 44%;
+  }
+  .member-page h1 {
+    font-size: 27px;
+  }
+  .site-footer div {
+    flex-wrap: wrap;
+  }
+  .site-header nav {
+    gap: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .site-header .brand small {
+    display: none;
+  }
+  .site-footer div {
+    gap: 8px;
+  }
+}

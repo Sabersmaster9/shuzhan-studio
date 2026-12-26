@@ -1,9 +1,22 @@
 # 数据库关系与建模说明
 
-下图为 v7 的关系。此前交付的 [v3 图](assets/schema.svg) 仅作历史对照。
+下图为 v8 的关系。此前交付的 [v3 图](assets/schema.svg) 仅作历史对照。
 
 ```mermaid
 erDiagram
+  users ||--o| accounts : registers
+  accounts {
+    uuid userId PK,FK
+    varchar username UK
+    varchar passwordHash
+    varchar role
+  }
+  assessments ||--o{ signals : measures
+  signals {
+    uuid assessmentId PK,FK
+    varchar kind PK
+    date day PK
+  }
   users ||--o{ sessions : owns
   users ||--o{ assessments : completes
   assessments ||--o| assessment_results : produces
@@ -31,6 +44,7 @@ erDiagram
     jsonb profile
     jsonb desk
     jsonb course
+    jsonb edition
     enum goal
     enum sex
     int age
@@ -68,6 +82,8 @@ erDiagram
     timestamptz currentPeriodEnd
   }
   payment_events {
+    boolean granted
+    timestamptz refundedAt
     uuid id PK
     uuid eventId UK
     uuid userId FK
@@ -107,3 +123,7 @@ erDiagram
 [课程迁移](../prisma/migrations/202612260003_courses/migration.sql) 新增 assessments.course 与 practice_checks.effort。身体、旧短练和新课表各有独立的草稿部分唯一索引。课程 JSONB 的键、枚举、分钟边界、排除项及去重均受数据库检查，提交时还要满足 11 项齐全与最长坐时不超过全天总量。显式 JSON null 表示未知。反馈只能附在有完成时间和练习版本的记录上。
 
 部署顺序为数据库先行，应用随后。已有新课程数据时继续保留新版读取逻辑和新增列，旧版应用无法正确解释第三个草稿槽及新版快照。
+
+## v8 账户、发布和观察
+
+[运营迁移](../prisma/migrations/202612260004_operations/migration.sql) 使用可选账户保留已有匿名用户的外键。studio_invites 保存授权摘要，login_budgets 计数，studio_editions 记录发布版本，studio_audit 保留操作记录。问卷创建时固定 edition 题面。signals 以课表、种类与日期为复合键，daily_counts 仅存每天的匿名总量。payment_events.granted 标记该事件是否授予权益，refundedAt 表示已退回。旧事件默认不具备退款资格。新增表通过服务端访问。

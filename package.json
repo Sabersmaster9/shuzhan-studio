@@ -16,6 +16,8 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx scripts/seed-demo.ts",
     "test": "node scripts/test-all.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
+    "admin:invite": "tsx scripts/admin-invite.ts",
     "test:unit": "vitest run --project unit",
     "test:integration": "node scripts/test-integration.mjs",
     "test:e2e": "playwright test",

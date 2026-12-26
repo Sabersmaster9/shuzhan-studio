@@ -24,6 +24,7 @@ export const courseSchema = z
 export type Answers = z.infer<typeof courseSchema>;
 export type Field = keyof Answers;
 export type CourseDraft = {
+  edition?: { version: number; prompts: { title: string; hint: string }[] };
   id: string;
   version: number;
   status: "draft" | "submitted";

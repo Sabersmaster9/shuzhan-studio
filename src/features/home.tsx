@@ -1,6 +1,7 @@
 "use client";
 import { LessonPlayer } from "./lesson-player";
-import { buildCourse, sampleAnswers, type Answers } from "@/domain/course";
+import { type LiveTrial } from "@/domain/studio";
+import { SignalEvent } from "./signals";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,32 +19,13 @@ import { useSessionResource } from "./session-context";
 import { DemoIdentitySwitch } from "./demo-identity";
 import { Shell, Button, ErrorNotice } from "./ui";
 
-const library: {
-  title: string;
-  description: string;
-  art: string;
-  config: Partial<Answers>;
-}[] = [
-  {
-    title: "肩颈松一松",
-    description: "屏幕看久了，放下鼠标活动肩背。",
-    art: "open",
-    config: { area: "shoulders", place: "chair", length: "12" },
-  },
-  {
-    title: "唤醒双腿",
-    description: "坐着抬膝，再扶着椅背踮脚。",
-    art: "march",
-    config: { area: "lower", place: "stand", length: "10" },
-  },
-  {
-    title: "全身舒展",
-    description: "活动全身，起身走一小段路。",
-    art: "walk",
-    config: { area: "all", place: "walk", length: "15" },
-  },
-];
-export function Home() {
+export function Home({
+  library,
+  version,
+}: {
+  library: LiveTrial[];
+  version: number;
+}) {
   const router = useRouter();
   const {
     data: me,
@@ -96,6 +78,7 @@ export function Home() {
   return (
     <Shell>
       <div className="studio-page">
+        <SignalEvent kind="home" />
         <section id="start" className="studio-hero">
           <div className="cover-art">
             <Image
@@ -171,9 +154,7 @@ export function Home() {
             </Link>
           </div>
           <div className="lesson-shelf">
-            {library.map(({ title, description, art, config }) => {
-              const a = { ...sampleAnswers, ...config },
-                day = buildCourse(a).days[0];
+            {library.map(({ title, description, art, steps }) => {
               return (
                 <article key={title}>
                   <div>
@@ -186,7 +167,7 @@ export function Home() {
                     />
                     <span>
                       <Clock3 size={14} />
-                      {a.length} 分钟
+                      {steps.length} 分钟
                     </span>
                   </div>
                   <section>
@@ -194,10 +175,11 @@ export function Home() {
                     <p>{description}</p>
                     <LessonPlayer
                       title={title}
-                      steps={day.steps}
+                      steps={steps}
+                      track="trial"
                       active={45}
                       cta={"跟练" + title}
-                      storage={"trial-" + art}
+                      storage={"trial-" + version + "-" + art}
                     />
                   </section>
                 </article>

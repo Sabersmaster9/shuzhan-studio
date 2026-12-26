@@ -70,6 +70,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             ready: true,
             data: {
               sessionId,
+              account:
+                old.data?.sessionId === sessionId
+                  ? old.data.account
+                  : undefined,
               courseDraft:
                 old.data?.sessionId === sessionId
                   ? old.data.courseDraft

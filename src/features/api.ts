@@ -4,6 +4,7 @@ export class RequestError extends Error {
     public code: string,
     message: string,
     public fields?: Record<string, string[]>,
+    public requestId?: string,
   ) {
     super(message);
   }
@@ -42,11 +43,13 @@ export async function api<T>(
       error.code ?? "REQUEST_FAILED",
       error.message ?? "暂时无法完成操作，请重试。",
       error.fieldErrors,
+      error.requestId,
     );
   }
   return value as T;
 }
 export type Me = {
+  account?: import("@/domain/studio").Account;
   courseDraft?: import("@/domain/course").CourseDraft;
   deskDraft?: import("@/domain/desk").DeskDraft;
   sessionId: string;

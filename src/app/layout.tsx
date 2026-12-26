@@ -3,6 +3,7 @@ import "./globals.css";
 import "./studio.css";
 import "./work.css";
 import "./courses.css";
+import "./account.css";
 import { SessionProvider } from "@/features/session-context";
 
 export const metadata: Metadata = {
